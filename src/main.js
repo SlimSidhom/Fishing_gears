@@ -21,6 +21,11 @@ import {
   drawDragChart as renderDragChart,
 } from './ui/chart.js';
 import {
+  computeTensionState,
+  createPlayground,
+  evaluateFightVerdict,
+} from './ui/gamification.js';
+import {
   DRAG_SHIFT,
   FISH,
   GROUPS,
@@ -29,6 +34,7 @@ import {
   buildEmeraldasAir,
   fishPull,
 } from './reels/emeraldas-air.js';
+import { createMarineLife } from './reels/marine-life.js';
 
 const canvas = document.getElementById('stage');
 const app = document.getElementById('app');
@@ -43,9 +49,26 @@ const pinsEl = document.getElementById('pins');
 const tip = document.getElementById('tip');
 const castButton = document.getElementById('btn-cast');
 const explodeInput = document.getElementById('explode');
+const cutInput = document.getElementById('cut');
 const stepButton = document.getElementById('btn-step');
 const pickupReadout = document.getElementById('pickup-readout');
 const drivetrainReadout = document.getElementById('drivetrain-readout');
+const themeBtn = document.getElementById('btn-theme');
+const themeLabel = document.getElementById('theme-label');
+const badgesBtn = document.getElementById('btn-badges');
+const badgesPop = document.getElementById('badges-pop');
+const badgesClose = document.getElementById('badges-close');
+const badgesReset = document.getElementById('badges-reset');
+const partsProgressEl = document.getElementById('parts-progress');
+const partsBarEl = document.getElementById('parts-bar');
+const badgesCountEl = document.getElementById('badges-count');
+const catchCountEl = document.getElementById('catch-count');
+const popPartsTextEl = document.getElementById('pop-parts-text');
+const popPartsPctEl = document.getElementById('pop-parts-pct');
+const popPartsBarEl = document.getElementById('pop-parts-bar');
+const badgeGridEl = document.getElementById('badge-grid');
+const dockEl = document.getElementById('dock');
+const toastEl = document.getElementById('toast');
 const reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 drawDepthChart(document.getElementById('chart'));
@@ -77,6 +100,8 @@ function initViewer(ctx) {
     zoom,
     resize,
     updateScale,
+    setStudioFloor,
+    setTheme: setSceneTheme,
   } = ctx;
 
   const {
@@ -124,6 +149,26 @@ function initViewer(ctx) {
 
   function moveRoller(signedTravelM) {
     rollerSpin.rotation.z = (rollerSpin.rotation.z + (signedTravelM * 100) / ROLLER_RADIUS) % (Math.PI * 2);
+  }
+
+  /* --------------------------------------------------------------- theme */
+  let currentTheme = 'light';
+  try {
+    const saved = localStorage.getItem('reel-theme');
+    if (saved === 'dark' || saved === 'light') currentTheme = saved;
+    else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) currentTheme = 'dark';
+  } catch (e) {}
+
+  function applyTheme(theme, persist = false) {
+    currentTheme = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = currentTheme;
+    if (persist) {
+      try { localStorage.setItem('reel-theme', currentTheme); } catch (e) {}
+    }
+    if (themeBtn) themeBtn.setAttribute('aria-pressed', String(currentTheme === 'dark'));
+    if (themeLabel) themeLabel.textContent = currentTheme === 'dark' ? 'Night Sea' : 'Day Chart';
+    if (setSceneTheme) setSceneTheme(currentTheme);
+    if (state && state.demo) drawDragChart();
   }
 
   /* -------------------------------------------------------- line on the reel */
@@ -249,6 +294,7 @@ function initViewer(ctx) {
   const LP = [];
   for (let i = 0; i < 136; i++) LP.push(new T.Vector3());
   const GUIDE = new T.Vector3(GUIDE_X, GUIDE_Y, 0);
+  const fishAttach = new T.Vector3();
   const pMid = new T.Vector3();
 
   function piece(k, a, b, m) {
@@ -297,6 +343,9 @@ function initViewer(ctx) {
     o.material.clipShadows = true;
   });
 
+  // Attach underwater Drag Demo marine life AFTER clipping-plane traversal so the fish/water are never sliced.
+  const marine = createMarineLife(root);
+
   /* --------------------------------------------------------------- state */
   const state = {
     selected: null,
@@ -319,6 +368,7 @@ function initViewer(ctx) {
     castElapsed: 0,
     castLength: 0,
     manualAngle: 0,
+    camPreset: 'hero',
   };
 
   const DRAG = {
@@ -336,12 +386,149 @@ function initViewer(ctx) {
     hist: [],
     spool: 0,
     look: false,
+    view: 'fight',
+    verdict: null,
     status: 'Holding',
     hoverT: null,
     lastDraw: 0,
     entryFill: LINE.m,
     fillChoice: 'current',
   };
+
+  const playground = createPlayground({ totalParts: ORDER.length });
+  let toastTimer = 0;
+
+  function showToast(badge) {
+    if (!toastEl || !badge) return;
+    toastEl.innerHTML =
+      `<span class="toast-ico" aria-hidden="true">${esc(badge.icon)}</span>` +
+      `<div class="toast-copy"><span class="toast-kicker">Badge Unlocked</span>` +
+      `<strong class="toast-title">${esc(badge.title)}</strong>` +
+      `<span class="toast-desc">${esc(badge.desc)}</span></div>`;
+    toastEl.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => { toastEl.hidden = true; }, 3800);
+  }
+
+  function unlockBadge(badgeId) {
+    const unlocked = playground.unlock(badgeId);
+    if (unlocked) {
+      syncPlaygroundUI();
+      showToast(unlocked);
+    }
+  }
+
+  function syncPlaygroundUI() {
+    const pg = playground.getState();
+    const pct = Math.round((pg.discoveredCount / pg.totalParts) * 100);
+    if (partsProgressEl) partsProgressEl.textContent = `${pg.discoveredCount} / ${pg.totalParts}`;
+    if (partsBarEl) partsBarEl.style.width = `${pct}%`;
+    if (badgesCountEl) badgesCountEl.textContent = `${pg.unlockedCount} / ${pg.totalBadges}`;
+    if (catchCountEl) catchCountEl.textContent = String(pg.catches);
+    if (popPartsTextEl) popPartsTextEl.textContent = `${pg.discoveredCount} / ${pg.totalParts} parts discovered`;
+    if (popPartsPctEl) popPartsPctEl.textContent = `${pct}%`;
+    if (popPartsBarEl) popPartsBarEl.style.width = `${pct}%`;
+    if (badgeGridEl) {
+      pg.badges.forEach((b) => {
+        const card = badgeGridEl.querySelector(`[data-badge="${b.id}"]`);
+        if (card) {
+          card.classList.toggle('is-unlocked', b.unlocked);
+          card.setAttribute('data-unlocked', String(b.unlocked));
+        }
+      });
+    }
+    const discoveredSet = new Set(pg.discovered);
+    list.querySelectorAll('.part').forEach((btn) => {
+      btn.classList.toggle('is-discovered', discoveredSet.has(btn.dataset.id));
+    });
+  }
+
+  function syncStudioFloor() {
+    if (!setStudioFloor) return;
+    setStudioFloor(!state.demo && state.strip < 0 && state.cut < 0.05 && state.explode < 0.05);
+  }
+
+  function setDockActive(preset) {
+    state.camPreset = preset;
+    if (!dockEl) return;
+    dockEl.querySelectorAll('[data-cam]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.cam === preset));
+    });
+  }
+
+  function syncDockVisibility() {
+    if (!dockEl) return;
+    const fightBtn = dockEl.querySelector('[data-cam="fight"]');
+    const fishBtn = dockEl.querySelector('[data-cam="fish"]');
+    if (fightBtn) fightBtn.hidden = !state.demo;
+    if (fishBtn) fishBtn.hidden = !state.demo;
+  }
+
+  function setCutAmount(val) {
+    state.cut = Math.max(0, Math.min(1, val));
+    if (cutInput) cutInput.value = String(Math.round(state.cut * 100));
+    cutPlane.constant = -cutZ();
+    syncStudioFloor();
+    syncPins();
+  }
+
+  function setCamPreset(preset) {
+    if (preset === 'fight' || preset === 'fish') {
+      if (!state.demo) setDemo(true);
+      setDragView(preset);
+      return;
+    }
+    if (state.demo) setDemo(false);
+    if (state.strip >= 0) setStrip(-1);
+    if (preset === 'hero') {
+      setCutAmount(0);
+      select(null);
+      goHome(pickables);
+      setDockActive('hero');
+    } else if (preset === 'spool') {
+      setCutAmount(0);
+      select(null);
+      frameParts(P, ['spool', 'dragKnob'], 2.48, 1.36, 0.96);
+      setDockActive('spool');
+    } else if (preset === 'mq') {
+      setCutAmount(0);
+      select(null);
+      frameParts(P, ['plate', 'guard'], 3.08, 1.44, 0.92);
+      setDockActive('mq');
+    } else if (preset === 'cutaway') {
+      select(null);
+      setCutAmount(1);
+      frameParts(P, ['pinion', 'gear', 'oscGear', 'slider', 'spool'], 2.65, 1.38, 1.14);
+      setDockActive('cutaway');
+    }
+  }
+
+  if (themeBtn) themeBtn.addEventListener('click', () => applyTheme(currentTheme === 'dark' ? 'light' : 'dark', true));
+  if (badgesBtn && badgesPop) {
+    const togglePop = (open) => {
+      badgesPop.hidden = !open;
+      badgesBtn.setAttribute('aria-expanded', String(open));
+    };
+    badgesBtn.addEventListener('click', () => togglePop(badgesPop.hidden));
+    if (badgesClose) badgesClose.addEventListener('click', () => togglePop(false));
+    document.addEventListener('click', (e) => {
+      if (!badgesPop.hidden && !badgesPop.contains(e.target) && !badgesBtn.contains(e.target)) {
+        togglePop(false);
+      }
+    });
+  }
+  if (badgesReset) {
+    badgesReset.addEventListener('click', () => {
+      playground.reset();
+      syncPlaygroundUI();
+    });
+  }
+  if (dockEl) {
+    dockEl.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-cam]');
+      if (b) setCamPreset(b.dataset.cam);
+    });
+  }
 
   const audio = createAudioEngine({
     dragTeeth: DRAG_TEETH,
@@ -395,7 +582,6 @@ function initViewer(ctx) {
     return null;
   }
 
-  // Uses shared per-part materials instead of mutating hundreds of per-mesh clones.
   function paint() {
     ORDER.forEach((id) => {
       const p = P[id];
@@ -456,10 +642,10 @@ function initViewer(ctx) {
   }
 
   function dragCard() {
-    let html = '<p class="kicker">Drag demo</p><h2>Set the drag, let a fish run</h2>' +
-      '<p class="lead">The drag knob presses on the spool’s washer stack. When the pull overcomes the drag, the spool turns and gives line. The anti-reverse holds the rotor when you stop winding.</p>' +
+    let html = '<p class="kicker">Drag demo &middot; Live Fight</p><h2>Set the drag, fight the catch</h2>' +
+      '<p class="lead">Pick a species, tune your ATD drag, and watch the squid or sea bass surge against the braid while the spool slips and clicks.</p>' +
       `<div class="dg-set"><label for="drag-kg">Drag</label><input id="drag-kg" type="range" min="0.2" max="10" step="0.1" value="${DRAG.kg}" aria-describedby="dg-fill-hint"><output id="drag-out" for="drag-kg"></output></div>` +
-      '<p class="dg-hint" id="dg-fill-hint">The setting is the force at a full spool. With the same setting, it takes more pull to slip as the spool empties.</p>' +
+      '<p class="dg-hint" id="dg-fill-hint">Setting = force at full spool. As the spool empties, it takes more pull to reach the same torque.</p>' +
       '<label class="dg-fill">Starting fill<select id="dg-fill">' + [
         ['current', `As opened · ${DRAG.entryFill.toFixed(1)} m`], ['30', '30 m'], ['150', '150 m'], ['200', '200 m'],
       ].map((fill) => `<option value="${fill[0]}"${DRAG.fillChoice === fill[0] ? ' selected' : ''}>${fill[1]}</option>`).join('') +
@@ -469,8 +655,17 @@ function initViewer(ctx) {
       ).join('') + '</div>' +
       '<div class="dg-actions"><button type="button" class="btn" data-dg="go">Fish pulls</button>' +
       `<button type="button" class="btn" data-dg="wind" aria-pressed="${state.spin}">Wind handle</button>` +
-      `<button type="button" class="btn" data-dg="look" aria-pressed="${DRAG.look}">Look inside</button>` +
-      `<button type="button" class="btn" data-dg="sound" aria-pressed="${SND.on}">Sound</button></div>` +
+      `<button type="button" class="btn" data-dg="sound" aria-pressed="${SND.on}">Sound</button>` +
+      `<button type="button" class="btn" data-dg="look" aria-pressed="${DRAG.look}">Look inside</button></div>` +
+      '<div class="dg-views" role="group" aria-label="Fight camera">' +
+      `<button type="button" class="btn" data-dg-view="fight" aria-pressed="${DRAG.view === 'fight'}">Fight view</button>` +
+      `<button type="button" class="btn" data-dg-view="fish" aria-pressed="${DRAG.view === 'fish'}">Watch fish</button>` +
+      `<button type="button" class="btn" data-dg-view="reel" aria-pressed="${DRAG.view === 'reel'}">Reel view</button>` +
+      `<button type="button" class="btn" data-dg-view="inside" aria-pressed="${DRAG.view === 'inside'}">Washers</button></div>` +
+      '<div class="dg-meter" id="dg-meter" data-level="calm">' +
+      '<div class="dg-meter-head"><span class="dg-meter-label" id="dg-meter-label">Ready</span><span class="dg-meter-pct" id="dg-meter-pct">0%</span></div>' +
+      '<div class="dg-meter-track"><div class="dg-meter-bar" id="dg-meter-bar" data-level="calm" style="width:0%"></div></div></div>' +
+      '<div class="dg-verdict" id="dg-verdict" hidden></div>' +
       '<div class="dg-read"><div><span id="dg-pull-l">Pull</span><b id="dg-pull">–</b></div><div><span>Spool</span><b id="dg-status" class="st">Holding</b></div><div><span id="dg-net-l">Net line out</span><b id="dg-out">0.0 m</b></div></div>' +
       '<p class="dg-hint" id="dg-gross" hidden></p>' +
       '<figure class="dg-chart"><canvas id="dg-canvas" role="img" aria-label="Fish pull and drag threshold. Press Fish pulls to start."></canvas><div class="dg-tip" id="dg-tip" hidden></div>' +
@@ -507,7 +702,7 @@ function initViewer(ctx) {
       detail.innerHTML = '<p class="kicker">Explore</p><h2>Pick a part</h2>' +
         `<p class="lead">Click any part of the reel or choose one below and the camera flies in. Slide Explode to pull all ${ORDER.length} parts apart like a parts diagram.</p>` +
         '<p>Scroll or pinch to zoom toward the pointer. Drag to orbit. Right-drag or two-finger drag to pan. Drag the handle or its knob to wind the reel by hand.</p>' +
-        '<p>Use One turn to follow the newest wraps in X-ray. Cast 5 m releases braid over the spool lip. Wind the handle to trip the bail and catch the line. In Drag demo, compare the same pull at different spool fills.</p>';
+        '<p>Use the bottom dock (or keys 1–4) for instant macro views, or jump into <b>Drag demo</b> to fight an animated 3D Squid or Sea Bass on the line.</p>';
     } else {
       const d = INFO[id];
       detail.innerHTML = `<p class="kicker">No. ${ORDER.indexOf(id) + 1} &middot; ${esc(GROUPS[d.group].label)}</p><h2>${esc(d.name)}</h2><p class="lead">${esc(d.text)}</p>` +
@@ -524,9 +719,14 @@ function initViewer(ctx) {
   function select(id) {
     state.selected = id;
     if (id) {
-      if (INFO[id].internal && !state.xray && P[id].out < 0.35 && state.cut < 0.6) setXray(true);
+      playground.discoverPart(id);
+      if (INFO[id].internal) {
+        if (!state.xray && P[id].out < 0.35 && state.cut < 0.6) setXray(true);
+        unlockBadge('xray-scout');
+      }
       if (INFO[id].group === 'rotor' || INFO[id].group === 'handle') setSpin(false);
       flyTo(P, INFO, id);
+      syncPlaygroundUI();
     }
     paint();
     renderDetail();
@@ -591,7 +791,7 @@ function initViewer(ctx) {
   }
 
   function pinSignature(moving) {
-    return `${cur.r.toFixed(4)}|${cur.theta.toFixed(4)}|${cur.phi.toFixed(4)}|${cur.target.x.toFixed(4)}|${cur.target.y.toFixed(4)}|${cur.target.z.toFixed(4)}|${view.w}x${view.h}|${state.angle.toFixed(4)}|${state.explode.toFixed(4)}|${state.cut.toFixed(4)}|${state.bail.toFixed(4)}|${state.xray ? 1 : 0}|${state.strip}|${DRAG.spool.toFixed(4)}|${DRAG.kg.toFixed(2)}|${moving ? 1 : 0}`;
+    return `${cur.r.toFixed(4)}|${cur.theta.toFixed(4)}|${cur.phi.toFixed(4)}|${cur.target.x.toFixed(4)}|${cur.target.y.toFixed(4)}|${cur.target.z.toFixed(4)}|${view.w}x${view.h}|${state.angle.toFixed(4)}|${state.explode.toFixed(4)}|${state.cut.toFixed(4)}|${state.bail.toFixed(4)}|${state.xray ? 1 : 0}|${state.strip}|${state.demo ? 1 : 0}|${DRAG.spool.toFixed(4)}|${DRAG.kg.toFixed(2)}|${moving ? 1 : 0}`;
   }
 
   function occlude(id) {
@@ -611,8 +811,6 @@ function initViewer(ctx) {
     el.classList.toggle('is-occluded', hidden);
   }
 
-  // Idle-throttled pin projection and occlusion: when the camera and reel pose
-  // stop changing, finishes one full pass across all pins and then skips raycasts.
   function updatePins(moving) {
     if (!state.pins) return;
     const sig = pinSignature(moving);
@@ -724,6 +922,7 @@ function initViewer(ctx) {
     if (da > 0 && isAssembled()) {
       const before = rotorSpin.rotation.x;
       state.angle += da;
+      if (state.angle >= Math.PI * 2 - 1e-4) unlockBadge('smooth-wind');
       pose();
       if (shouldTripBail(before, rotorSpin.rotation.x, state.bailTarget)) setBail(false);
       if (state.bailCaptured) retrieveM = (da * GEAR_RATIO * packRadius()) / 100;
@@ -813,7 +1012,7 @@ function initViewer(ctx) {
     zoomAt(Math.exp(Math.max(-240, Math.min(240, dy)) * 0.0016), e.clientX, e.clientY);
   }, { passive: false });
   canvas.addEventListener('dblclick', (e) => {
-    if (!pickAt(e.clientX, e.clientY)) { select(null); goHome(pickables); }
+    if (!pickAt(e.clientX, e.clientY)) { select(null); goHome(pickables); setDockActive('hero'); }
   });
 
   let hoverAt = 0;
@@ -842,11 +1041,7 @@ function initViewer(ctx) {
   }
 
   /* --------------------------------------------------------------- controls */
-  document.getElementById('btn-home').addEventListener('click', () => {
-    if (state.strip >= 0) setStrip(-1);
-    select(null);
-    goHome(pickables);
-  });
+  document.getElementById('btn-home').addEventListener('click', () => setCamPreset('hero'));
 
   function setBail(open) {
     if (open) {
@@ -868,10 +1063,8 @@ function initViewer(ctx) {
     if (state.bailTarget) setSpin(false);
   });
 
-  document.getElementById('cut').addEventListener('input', (e) => {
-    state.cut = e.target.value / 100;
-    cutPlane.constant = -cutZ();
-    syncPins();
+  cutInput.addEventListener('input', (e) => {
+    setCutAmount(e.target.value / 100);
   });
 
   lineReset.addEventListener('click', () => resetLine(LINE_START));
@@ -892,6 +1085,7 @@ function initViewer(ctx) {
     state.castPhase = 0;
     state.castRun = true;
     castButton.textContent = 'Stop cast';
+    unlockBadge('first-cast');
   }
 
   function castStep(dt) {
@@ -926,6 +1120,7 @@ function initViewer(ctx) {
         explodeInput.disabled = true;
         select(null);
       }
+      if (k >= STRIP_STEPS.length) unlockBadge('master-mechanic');
     } else {
       explodeInput.disabled = false;
     }
@@ -935,6 +1130,7 @@ function initViewer(ctx) {
       p.stTarget = k >= 0 && si < k ? 1 : 0;
       p.g.visible = !(k >= 0 && si < k - 1);
     });
+    syncStudioFloor();
     frameStrip();
     renderDetail();
     syncPins();
@@ -967,20 +1163,45 @@ function initViewer(ctx) {
 
   document.getElementById('btn-strip').addEventListener('click', () => setStrip(state.strip >= 0 ? -1 : 0));
 
-  function frameDemo() {
+  function applyMarineFraming(mode, trackOnly = false) {
+    const f = marine.getCameraFraming(mode);
+    goal.target.set(f.target[0], f.target[1], f.target[2]);
+    const neededR = f.span ? fitRadius(f.span) : f.r;
+    goal.r = Math.max(4, Math.min(R_MAX, Math.max(f.r, neededR)));
+    if (!trackOnly) {
+      goal.theta = nearestAngle(f.theta, cur.theta);
+      goal.phi = f.phi;
+    }
+  }
+
+  function frameDemoReel() {
     frameParts(P, ['spool', 'rotor', 'roller', 'dragKnob'], 2.62, 1.38, 1.15);
   }
 
+  function setDragView(viewMode) {
+    DRAG.view = viewMode;
+    const isInside = viewMode === 'inside';
+    DRAG.look = isInside;
+    setCutAmount(isInside ? 1 : 0);
+    if (viewMode === 'fight' || viewMode === 'fish') {
+      applyMarineFraming(viewMode);
+      setDockActive(viewMode);
+    } else if (viewMode === 'reel') {
+      frameDemoReel();
+      setDockActive('spool');
+    } else if (isInside) {
+      frameParts(P, ['wTop', 'felt1', 'wEar', 'felt2', 'wKey', 'felt3', 'dragKnob'], 2.55, 1.4, 1.18);
+      setDockActive('cutaway');
+    }
+    const lookBtn = detail.querySelector('[data-dg="look"]');
+    if (lookBtn) lookBtn.setAttribute('aria-pressed', String(isInside));
+    detail.querySelectorAll('[data-dg-view]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.dgView === viewMode));
+    });
+  }
+
   function setLook(on) {
-    DRAG.look = on;
-    state.cut = on ? 1 : 0;
-    document.getElementById('cut').value = on ? 100 : 0;
-    cutPlane.constant = -cutZ();
-    syncPins();
-    if (on) frameParts(P, ['wTop', 'felt1', 'wEar', 'felt2', 'wKey', 'felt3', 'dragKnob'], 2.55, 1.4, 1.18);
-    else frameDemo();
-    const b = detail.querySelector('[data-dg="look"]');
-    if (b) b.setAttribute('aria-pressed', String(on));
+    setDragView(on ? 'inside' : 'fight');
   }
 
   function setDemo(on) {
@@ -990,6 +1211,8 @@ function initViewer(ctx) {
     document.getElementById('btn-drag').setAttribute('aria-pressed', String(on));
     document.getElementById('panel').classList.toggle('demo', on);
     detail.setAttribute('aria-live', on ? 'off' : 'polite');
+    marine.setVisible(on);
+    syncDockVisibility();
     if (on) {
       if (state.strip >= 0) setStrip(-1);
       stopCast();
@@ -1000,14 +1223,23 @@ function initViewer(ctx) {
       explodeInput.value = 0;
       state.explode = 0;
       applyExplode();
-      syncPins();
+      marine.setSpecies(DRAG.fish);
       state.selected = null;
       paint();
-      frameDemo();
+      DRAG.view = 'fight';
+      DRAG.look = false;
+      setCutAmount(0);
+      applyMarineFraming('fight');
+      setDockActive('fight');
     } else {
       cancelDragRun();
-      if (DRAG.look) setLook(false);
+      if (DRAG.look) {
+        DRAG.look = false;
+        setCutAmount(0);
+      }
+      setDockActive('hero');
     }
+    syncStudioFloor();
     renderDetail();
     syncPins();
     resizeSoon();
@@ -1040,6 +1272,7 @@ function initViewer(ctx) {
     DRAG.peak = 0;
     DRAG.hist = [];
     DRAG.hoverT = null;
+    DRAG.verdict = null;
     DRAG.status = 'Holding';
     say('');
   }
@@ -1057,6 +1290,7 @@ function initViewer(ctx) {
     setBail(false);
     soundCtx();
     restoreDragFill();
+    marine.setSpecies(DRAG.fish);
     DRAG.run = true;
     DRAG.status = state.bailCaptured ? 'Holding' : 'Closing bail';
     updateDragReadouts();
@@ -1068,10 +1302,16 @@ function initViewer(ctx) {
     if (f) {
       if (f.dataset.fish === DRAG.fish) return;
       DRAG.fish = f.dataset.fish;
+      marine.setSpecies(DRAG.fish);
       resetDragRun();
       detail.querySelectorAll('[data-fish]').forEach((b) => b.setAttribute('aria-pressed', String(b === f)));
       updateDragReadouts();
       drawDragChart();
+      return;
+    }
+    const vw = e.target.closest('[data-dg-view]');
+    if (vw) {
+      setDragView(vw.dataset.dgView);
       return;
     }
     const b = e.target.closest('[data-dg]');
@@ -1144,7 +1384,18 @@ function initViewer(ctx) {
       DRAG.v = 0;
       setSpin(false);
       stopDrag(exhausted);
-      say(dragSummary());
+      DRAG.verdict = evaluateFightVerdict({
+        species: DRAG.fish,
+        peakPull: DRAG.peak,
+        dragSetting: DRAG.kg,
+        netOut: DRAG.net,
+        grossOut: DRAG.out,
+        status: DRAG.status,
+      });
+      const rec = playground.recordCatch(DRAG.verdict);
+      syncPlaygroundUI();
+      if (rec.badge) showToast(rec.badge);
+      say(`${DRAG.verdict.title} ${dragSummary()}`);
       updateDragReadouts();
       drawDragChart();
     } else {
@@ -1179,8 +1430,43 @@ function initViewer(ctx) {
     const gross = document.getElementById('dg-gross');
     gross.hidden = DRAG.retrieved < 0.05;
     if (!gross.hidden) gross.textContent = `Spool gave ${DRAG.out.toFixed(1)} m while the rotor took up ${DRAG.retrieved.toFixed(1)} m.`;
+
+    const meter = document.getElementById('dg-meter');
+    const meterLabel = document.getElementById('dg-meter-label');
+    const meterPct = document.getElementById('dg-meter-pct');
+    const meterBar = document.getElementById('dg-meter-bar');
+    if (meter && meterBar) {
+      const currentLimit = dragLimit(DRAG.kg, LINE.rFull, packRadius(), DRAG.omega > 0);
+      const tState = computeTensionState({
+        species: DRAG.fish,
+        pullKgf: DRAG.run ? DRAG.pull : 0,
+        dragLimitKgf: currentLimit,
+        slipSpeedMs: DRAG.v,
+        lineLeftM: LINE.m,
+      });
+      meter.dataset.level = tState.level;
+      meterBar.dataset.level = tState.level;
+      meterBar.style.width = `${tState.pct}%`;
+      if (meterLabel) meterLabel.textContent = tState.label;
+      if (meterPct) meterPct.textContent = `${tState.pct}%`;
+    }
+
+    const verdictEl = document.getElementById('dg-verdict');
+    if (verdictEl) {
+      if (DRAG.verdict && done) {
+        verdictEl.hidden = false;
+        verdictEl.dataset.tone = DRAG.verdict.tone;
+        verdictEl.className = `dg-verdict is-${DRAG.verdict.tone}`;
+        verdictEl.innerHTML =
+          `<h3 class="dg-verdict-title">${esc(DRAG.verdict.title)}</h3>` +
+          `<p class="dg-verdict-detail">${esc(DRAG.verdict.detail)}</p>`;
+      } else {
+        verdictEl.hidden = true;
+      }
+    }
+
     const wind = detail.querySelector('[data-dg="wind"]');
-    wind.setAttribute('aria-pressed', String(state.spin));
+    if (wind) wind.setAttribute('aria-pressed', String(state.spin));
     const chart = document.getElementById('dg-canvas');
     if (done) chart.setAttribute('aria-label', `Fish pull and drag threshold over the run. ${dragSummary()}`);
     else if (!DRAG.hist.length) chart.setAttribute('aria-label', 'Fish pull and drag threshold. Press Fish pulls to start.');
@@ -1269,6 +1555,7 @@ function initViewer(ctx) {
     if (state.bailTarget) setBail(false);
     state.explode = e.target.value / 100;
     applyExplode();
+    syncStudioFloor();
     syncPins();
     if (!state.selected) {
       computeHome(pickables);
@@ -1276,6 +1563,33 @@ function initViewer(ctx) {
       goal.r = home.r;
       goal.theta = nearestAngle(home.theta - 0.74 * state.explode, cur.theta);
       goal.phi = home.phi - 0.38 * state.explode;
+    }
+  });
+
+  // Keyboard shortcuts (Trend 13: accessible keyboard-only navigation)
+  window.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    const key = e.key.toLowerCase();
+    if (key === '1') setCamPreset('hero');
+    else if (key === '2') setCamPreset('spool');
+    else if (key === '3') setCamPreset('mq');
+    else if (key === '4') setCamPreset('cutaway');
+    else if (key === '5' && state.demo) setCamPreset('fight');
+    else if (key === '6' && state.demo) setCamPreset('fish');
+    else if (key === ' ') { e.preventDefault(); setSpin(!state.spin); }
+    else if (key === 'x') setXray(!state.xray);
+    else if (key === 'd') { const on = !state.demo; setDemo(on); if (!on) goHome(pickables); }
+    else if (key === 'b' && isAssembled()) { setBail(!state.bailTarget); if (state.bailTarget) setSpin(false); }
+    else if (key === 't') applyTheme(currentTheme === 'dark' ? 'light' : 'dark', true);
+    else if (key === 'r' || key === 'escape') {
+      if (badgesPop && !badgesPop.hidden) {
+        badgesPop.hidden = true;
+        if (badgesBtn) badgesBtn.setAttribute('aria-expanded', 'false');
+      } else {
+        setCamPreset('hero');
+      }
     }
   });
 
@@ -1336,6 +1650,9 @@ function initViewer(ctx) {
     const tangentOffset = Math.acos(Math.min(1, rp / RY));
     const pt = (x, y, z) => LP[n++].set(x, y, z);
 
+    // In Drag Demo, route the taut braid straight to the hooked squid/fish lure!
+    const targetEnd = state.demo ? marine.getAttachPoint(fishAttach) : GUIDE;
+
     if (!open) {
       const a = r - tangentOffset;
       const touchX = LINE.velocity < 0 && wrapState.wrapTip ? wrapState.wrapTip.x + ox : RX;
@@ -1345,8 +1662,8 @@ function initViewer(ctx) {
       const cz = RY * Math.sin(r);
       const cc = Math.cos(c);
       const sc = Math.sin(c);
-      const gx = GUIDE.x - RX;
-      const gy = (GUIDE.y - cy) * cc + (GUIDE.z - cz) * sc;
+      const gx = targetEnd.x - RX;
+      const gy = (targetEnd.y - cy) * cc + (targetEnd.z - cz) * sc;
       const sx = touchX - RX;
       const sy = (LP[0].y - cy) * cc + (LP[0].z - cz) * sc;
       const aIn = Math.atan2(gy, gx) + Math.acos(Math.min(1, GROOVE / Math.hypot(gx, gy)));
@@ -1358,7 +1675,24 @@ function initViewer(ctx) {
         pt(RX + GROOVE * Math.cos(th), cy + u * cc, cz + u * sc);
       }
       tagStart = n - 1;
-      pt(GUIDE.x, GUIDE.y, GUIDE.z);
+      if (state.demo) {
+        // Gentle tensioned catenary from the line roller down into the water to the creature's lure.
+        const startX = LP[tagStart].x;
+        const startY = LP[tagStart].y;
+        const startZ = LP[tagStart].z;
+        const slackDip = Math.max(0.05, 0.75 / (1 + DRAG.pull * 1.8));
+        const segs = 16;
+        for (let k = 1; k <= segs; k++) {
+          const f = k / segs;
+          pt(
+            startX + (targetEnd.x - startX) * f,
+            startY + (targetEnd.y - startY) * f - slackDip * 4 * f * (1 - f),
+            startZ + (targetEnd.z - startZ) * f
+          );
+        }
+      } else {
+        pt(GUIDE.x, GUIDE.y, GUIDE.z);
+      }
     } else {
       const lipX = 5.49 + ox;
       const lipRadius = 2.36;
@@ -1424,7 +1758,7 @@ function initViewer(ctx) {
   window.addEventListener('resize', () => {
     resize();
     invalidatePins();
-    if (!state.selected) {
+    if (!state.selected && !state.demo) {
       computeHome(pickables);
       goal.r = home.r;
       goal.target.copy(home.target);
@@ -1468,10 +1802,25 @@ function initViewer(ctx) {
       state.manualAngle = 0;
     }
     if (!DRAG.run && SND.drag) stopDrag();
-    if (state.demo && (DRAG.run || DRAG.v) && now - DRAG.lastDraw > 33) {
-      DRAG.lastDraw = now;
-      updateDragReadouts();
-      drawDragChart();
+    if (state.demo) {
+      const currentLimit = dragLimit(DRAG.kg, LINE.rFull, packRadius(), DRAG.omega > 0);
+      marine.update({
+        dt,
+        elapsed: now / 1000,
+        pullKgf: DRAG.run ? DRAG.pull : 0,
+        dragLimitKgf: currentLimit,
+        slipSpeedMs: DRAG.v,
+        netOutM: DRAG.net,
+        running: DRAG.run,
+      });
+      if ((DRAG.view === 'fight' || DRAG.view === 'fish') && !drag && pointers.size === 0) {
+        applyMarineFraming(DRAG.view, true);
+      }
+      if ((DRAG.run || DRAG.v) && now - DRAG.lastDraw > 33) {
+        DRAG.lastDraw = now;
+        updateDragReadouts();
+        drawDragChart();
+      }
     }
     castButton.disabled = !isAssembled() || state.strip >= 0 || (!state.castRun && LINE.m < 1e-8);
 
@@ -1500,9 +1849,13 @@ function initViewer(ctx) {
     requestAnimationFrame(frame);
   }
 
+  applyTheme(currentTheme, false);
   pose();
   applyDrag();
   applyExplode();
+  syncStudioFloor();
+  syncDockVisibility();
+  syncPlaygroundUI();
   renderDetail();
   syncPins();
   paint();
@@ -1532,8 +1885,13 @@ function initViewer(ctx) {
     DRAG,
     dragStep,
     setDemo,
+    setDragView,
+    setCamPreset,
+    applyTheme,
     applyDrag,
     startRun,
+    marine,
+    playground,
     SND,
     setSound,
     makeSounds,
