@@ -1,0 +1,265 @@
+// Procedural Web Audio engine: struck-metal recipes for drag clicks and bail clacks,
+// plus band-passed noise for braid hiss. Everything is synthesized locally.
+
+export function dragMix(s) {
+  return {
+    click: 0.16 + 0.26 * Math.sqrt(s),
+    hiss: 0.12 * Math.pow(s, 1.3),
+    freq: 1800 + 3200 * s,
+  };
+}
+
+// hits: [start s, level, noise level, noise decay s, [[mode Hz, level, decay s], ...]]
+export function strikeBuffer(c, len, hits, seed, level) {
+  const sr = c.sampleRate;
+  const n = Math.ceil(len * sr);
+  const buf = c.createBuffer(1, n, sr);
+  const d = buf.getChannelData(0);
+  let r = seed;
+  let peak = 0;
+
+  function rnd() {
+    r = (r * 16807) % 2147483647;
+    return r / 1073741823.5 - 1;
+  }
+
+  hits.forEach((h) => {
+    for (let i = Math.round(h[0] * sr); i < n; i++) {
+      const t = i / sr - h[0];
+      let v = h[2] * rnd() * Math.exp(-t / h[3]);
+      for (let k = 0; k < h[4].length; k++) {
+        const m = h[4][k];
+        v += m[1] * Math.exp(-t / m[2]) * Math.sin(2 * Math.PI * m[0] * t);
+      }
+      d[i] += h[1] * v;
+    }
+  });
+
+  for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(d[i]));
+  const fade = Math.max(1, Math.round(sr * 0.002));
+  const norm = peak > 0 ? level / peak : 0;
+  for (let i = 0; i < n; i++) d[i] = d[i] * norm * Math.min(1, (n - i) / fade);
+  return buf;
+}
+
+export function createAudioEngine({ dragTeeth, onToggle }) {
+  const SND = {
+    on: true,
+    ctx: null,
+    out: null,
+    clickBus: null,
+    buf: null,
+    drag: null,
+    acc: 0,
+    tooth: 0,
+    idle: 0,
+    count: 0,
+  };
+
+  try {
+    SND.on = localStorage.getItem('reel-sound') !== 'off';
+  } catch (e) {}
+
+  function makeSounds(c) {
+    const b = { click: [] };
+    for (let k = 0; k < dragTeeth; k++) {
+      const j = 1 + 0.006 * Math.sin(k * 2.39 + 0.7);
+      b.click.push(
+        strikeBuffer(
+          c,
+          0.016,
+          [[0, 1, 0.8, 0.00025, [[2400 * j, 0.55, 0.003], [3650 * j, 0.8, 0.0022], [5300 * j, 0.6, 0.0015], [7900 * j, 0.35, 0.0009]]]],
+          12345,
+          0.92 + 0.08 * Math.cos(k * 1.71)
+        )
+      );
+    }
+    b.bailOpen = strikeBuffer(
+      c,
+      0.14,
+      [[0, 1, 1, 0.001, [[380, 0.6, 0.014], [1150, 0.5, 0.009], [2600, 0.55, 0.006], [4100, 0.4, 0.004], [6500, 0.25, 0.0025], [3300, 0.12, 0.03]]]],
+      4242,
+      1
+    );
+    b.bailClose = strikeBuffer(
+      c,
+      0.14,
+      [
+        [0, 1, 1, 0.0008, [[450, 0.5, 0.012], [1400, 0.5, 0.008], [3000, 0.6, 0.005], [4800, 0.45, 0.003], [7600, 0.3, 0.0018], [3300, 0.14, 0.03]]],
+        [0.009, 0.4, 0.8, 0.0006, [[1400, 0.4, 0.006], [3000, 0.5, 0.004], [4800, 0.4, 0.0025]]],
+      ],
+      777,
+      1
+    );
+    const n = Math.round(c.sampleRate * 2);
+    b.noise = c.createBuffer(1, n, c.sampleRate);
+    const d = b.noise.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    return b;
+  }
+
+  function soundCtx() {
+    if (!SND.on) return null;
+    if (!SND.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
+      try {
+        const c = new AC();
+        const comp = c.createDynamicsCompressor();
+        comp.threshold.value = -12;
+        comp.knee.value = 8;
+        comp.ratio.value = 3.5;
+        comp.attack.value = 0.003;
+        comp.release.value = 0.15;
+        SND.out = c.createGain();
+        SND.out.connect(comp);
+        comp.connect(c.destination);
+        const lp = c.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 10000;
+        lp.Q.value = 0.7;
+        lp.connect(SND.out);
+        SND.clickBus = c.createGain();
+        SND.clickBus.gain.value = 0.2;
+        SND.clickBus.connect(lp);
+        SND.buf = makeSounds(c);
+        SND.ctx = c;
+      } catch (e) {
+        SND.ctx = null;
+        return null;
+      }
+    }
+    if (SND.ctx.state !== 'running') {
+      try {
+        const pr = SND.ctx.resume();
+        if (pr && pr.catch) pr.catch(() => {});
+      } catch (e) {}
+    }
+    SND.idle = performance.now();
+    return SND.ctx;
+  }
+
+  function playBuffer(name, level) {
+    const c = soundCtx();
+    if (!c) return;
+    const src = c.createBufferSource();
+    const g = c.createGain();
+    src.buffer = SND.buf[name];
+    g.gain.value = level;
+    src.connect(g);
+    g.connect(SND.out);
+    src.start(c.currentTime);
+    SND.count++;
+  }
+
+  function bailSound(open) {
+    playBuffer(open ? 'bailOpen' : 'bailClose', 0.55);
+  }
+
+  function dragSound(teeth, dt, lineSpeedMs) {
+    const s = Math.min(1, lineSpeedMs / 4.5);
+    if (!SND.on || (!SND.drag && s === 0)) return;
+    const c = soundCtx();
+    if (!c) return;
+    let V = SND.drag;
+    const now = c.currentTime;
+    if (!V) {
+      const src = c.createBufferSource();
+      const bp = c.createBiquadFilter();
+      const g = c.createGain();
+      src.buffer = SND.buf.noise;
+      src.loop = true;
+      bp.type = 'bandpass';
+      bp.Q.value = 0.8;
+      bp.frequency.value = 1800;
+      g.gain.value = 0;
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(SND.out);
+      src.start(now);
+      V = SND.drag = { src, bp, hiss: g, next: 0 };
+    }
+    const mix = dragMix(s);
+    V.hiss.gain.setTargetAtTime(mix.hiss, now, 0.04);
+    V.bp.frequency.setTargetAtTime(mix.freq, now, 0.04);
+    SND.clickBus.gain.setTargetAtTime(mix.click, now, 0.03);
+
+    let cur = V.next;
+    if (cur < now + 0.015 || cur > now + 0.2) cur = now + 0.03;
+    const a = SND.acc + teeth;
+    const n = Math.floor(a);
+    if (n && c.state === 'running') {
+      const capped = Math.min(n, 32);
+      for (let k = 1; k <= capped; k++) {
+        const b = c.createBufferSource();
+        b.buffer = SND.buf.click[SND.tooth++ % dragTeeth];
+        b.connect(SND.clickBus);
+        b.start(cur + ((k - SND.acc) / teeth) * dt);
+      }
+      SND.count += capped;
+    }
+    SND.acc = a - n;
+    V.next = cur + dt;
+  }
+
+  function stopDrag(now) {
+    const V = SND.drag;
+    if (!V) return;
+    SND.drag = null;
+    SND.acc = 0;
+    try {
+      const t = SND.ctx.currentTime;
+      V.hiss.gain.cancelScheduledValues(t);
+      if (now) {
+        V.hiss.gain.value = 0;
+        V.src.stop();
+        SND.clickBus.gain.cancelScheduledValues(t);
+        SND.clickBus.gain.value = 0;
+      } else {
+        V.hiss.gain.setTargetAtTime(0, t, 0.05);
+        V.src.stop(t + 0.4);
+      }
+    } catch (e) {}
+  }
+
+  function setSound(on) {
+    SND.on = on;
+    try { localStorage.setItem('reel-sound', on ? 'on' : 'off'); } catch (e) {}
+    if (onToggle) onToggle(on);
+    if (on) soundCtx();
+    else {
+      stopDrag(true);
+      if (SND.ctx) { try { SND.ctx.suspend(); } catch (e) {} }
+    }
+  }
+
+  function soundIdle(now) {
+    if (SND.ctx && !SND.drag && SND.ctx.state === 'running' && now - SND.idle > 5000) {
+      SND.idle = now;
+      try { SND.ctx.suspend(); } catch (e) {}
+    }
+  }
+
+  ['pointerdown', 'keydown', 'touchend'].forEach((ev) => {
+    window.addEventListener(ev, () => { if (SND.on && !SND.ctx) soundCtx(); }, true);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && SND.ctx) {
+      stopDrag(true);
+      try { SND.ctx.suspend(); } catch (e) {}
+    }
+  });
+
+  return {
+    SND,
+    soundCtx,
+    makeSounds,
+    bailSound,
+    dragSound,
+    stopDrag,
+    setSound,
+    soundIdle,
+    dragMix,
+  };
+}

@@ -24,7 +24,7 @@ and [matching parts list](https://www.sl-planets.co.jp/shop/p/p00061323/) for ac
 
 ## Reels
 
-- **Daiwa Emeraldas Air PC LT2500-H** — open `index.html` in a browser.
+- **Daiwa Emeraldas Air PC LT2500-H** — served from `index.html` via ES modules.
   Click a part (or pick it from the list) to fly the camera to it, scroll to zoom
   toward the pointer, drag to orbit, right-drag to pan. Explode pulls all 53
   parts apart along their axes like a parts diagram, X-ray shows the internals
@@ -48,5 +48,20 @@ and [matching parts list](https://www.sl-planets.co.jp/shop/p/p00061323/) for ac
   hisses off the spool, and the bail clacking open and shut. Every sound is
   synthesised in the browser; nothing is downloaded.
 
-The model is stylised and built from primitives in code (three.js, vendored in
-`vendor/`). It is not manufacturer CAD and proportions are approximate.
+## Local development & tests
+
+The viewer uses native ES modules with Three.js (r169) vendored in `vendor/three.module.min.js`, so serve the repository over HTTP locally (for example `npx serve .` or `python -m http.server`):
+
+- `src/physics/` — drag physics (`reel-physics.js`) and line/bail/wrap kinematics (`kinematics.js`)
+- `src/engine/` — procedural 3D geometry & material sharing (`geometry.js`), Three.js scene/camera (`scene.js`), and Web Audio synth (`audio.js`)
+- `src/ui/` — nautical backdrop & live drag canvas chart (`chart.js`)
+- `src/reels/` — reel definitions (`emeraldas-air.js`)
+- `src/main.js` — viewer controller and simulation loop
+
+Run the unit tests with Node.js 20+:
+
+```bash
+npm test
+```
+
+The model is stylised and built from primitives in code. It is not manufacturer CAD and proportions are approximate.
