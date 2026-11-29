@@ -1,6 +1,6 @@
-const assert = require('node:assert/strict');
-const { test } = require('node:test');
-const { advanceDrag, dragLimit } = require('../reel-physics.js');
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { advanceDrag, dragLimit } from '../src/physics/reel-physics.js';
 
 const fullRadius = 0.80 / (2 * Math.PI * 5.7);
 const dragSetting = 1;
@@ -19,7 +19,7 @@ test('a smaller line pack needs more tension for the same drag torque', () => {
   assert.deepEqual(step(0, pull, lowFillRadius), {
     omega: 0,
     angle: 0,
-    limit: dragSetting * fullRadius / lowFillRadius,
+    limit: (dragSetting * fullRadius) / lowFillRadius,
   });
 });
 
@@ -49,4 +49,23 @@ test('constant torque produces the same motion divided into substeps', () => {
 
   assert(Math.abs(one.omega - second.omega) < 1e-9);
   assert(Math.abs(one.angle - (first.angle + second.angle)) < 1e-9);
+});
+
+test('defensive guards reject invalid radii and clamp negative inputs', () => {
+  assert.throws(() => dragLimit(1, fullRadius, 0, false), RangeError);
+  assert.throws(() => dragLimit(1, fullRadius, -0.01, false), RangeError);
+  assert.throws(() => dragLimit(1, 0, fullRadius, false), RangeError);
+  assert.throws(() => dragLimit(1, fullRadius, Number.NaN, false), RangeError);
+
+  assert.equal(dragLimit(-2, fullRadius, fullRadius, false), 0);
+  assert.deepEqual(advanceDrag(0, -1, 1, fullRadius, fullRadius, 0.05), {
+    omega: 0,
+    angle: 0,
+    limit: 1,
+  });
+  assert.deepEqual(advanceDrag(5, 2, 1, fullRadius, fullRadius, 0), {
+    omega: 5,
+    angle: 0,
+    limit: dragLimit(1, fullRadius, fullRadius, true),
+  });
 });
