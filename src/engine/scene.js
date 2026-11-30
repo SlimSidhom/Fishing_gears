@@ -1,4 +1,5 @@
 import * as T from '../../vendor/three.module.min.js';
+import { createI18n, getInitialLang } from '../ui/i18n.js';
 
 export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
   let renderer;
@@ -7,7 +8,7 @@ export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
   } catch (err) {
     const f = document.createElement('p');
     f.className = 'fail';
-    f.textContent = 'This browser could not start WebGL, so the 3D model cannot be shown.';
+    f.textContent = createI18n(getInitialLang()).t('webglFail');
     app.appendChild(f);
     return null;
   }
@@ -20,7 +21,7 @@ export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
   renderer.localClippingEnabled = true;
 
   const scene = new T.Scene();
-  const camera = new T.PerspectiveCamera(30, 1, 0.1, 800);
+  const camera = new T.PerspectiveCamera(30, 1, 0.1, 1500);
 
   // Studio photography environment (crisp specular light strips, negative fill, subtle emerald-cool bounce & warm rim)
   (function buildEnvironment() {
@@ -153,7 +154,7 @@ export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
   const goal = { target: new T.Vector3(), r: 30, theta: 2.84, phi: 1.44 };
   const home = { target: new T.Vector3(), r: 30, theta: 2.84, phi: 1.44 };
   const R_MIN = 1.2;
-  const R_MAX = 220;
+  const R_MAX = 480;
   const view = { w: 1, h: 1, offX: 0, offY: 0, fx: 1, fy: 1 };
   const box = new T.Box3();
   const sph = new T.Sphere();
@@ -237,11 +238,11 @@ export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
     goal.target.z += (-dx * e[2] + dy * e[6]) * k;
   }
 
-  function zoom(factor, hitPoint) {
+  function zoom(factor, hitPoint, pullToHome = true) {
     const nr = Math.max(R_MIN, Math.min(R_MAX, goal.r * factor));
     const f = nr / goal.r;
     if (f < 1 && hitPoint) goal.target.lerp(hitPoint, 1 - f);
-    else if (f > 1) goal.target.lerp(home.target, Math.min(1, (f - 1) * 0.6));
+    else if (f > 1 && pullToHome) goal.target.lerp(home.target, Math.min(1, (f - 1) * 0.6));
     goal.r = nr;
   }
 

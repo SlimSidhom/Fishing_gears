@@ -64,7 +64,7 @@ function isSquidSpecies(species) {
  * @param {number} params.dragLimitKgf - Current effective drag limit in kgf
  * @param {number} params.slipSpeedMs - Current line payout speed in m/s
  * @param {number} [params.lineLeftM] - Remaining braid on spool in metres
- * @returns {{ pct: number, label: string, level: 'calm' | 'optimal' | 'hot' | 'danger' }}
+ * @returns {{ code: 'ready' | 'empty' | 'low-spool' | 'tear-risk' | 'atd-slip' | 'high-tension' | 'steady-hold' | 'drag-screaming' | 'heavy-load' | 'near-slip' | 'holding-firm', pct: number, label: string, level: 'calm' | 'optimal' | 'hot' | 'danger' }}
  */
 export function computeTensionState({
   species = 'bigsquid',
@@ -83,6 +83,7 @@ export function computeTensionState({
   if (Number.isFinite(lineLeft) && lineLeft < 10) {
     const empty = lineLeft <= 0.05;
     return {
+      code: empty ? 'empty' : 'low-spool',
       pct: clampPct(empty ? 100 : 88 + (10 - Math.max(0, lineLeft)) * 1.2),
       label: empty ? 'Spool empty!' : 'Low spool!',
       level: 'danger',
@@ -92,6 +93,7 @@ export function computeTensionState({
   if (squid) {
     if (pull > 3.2 && !slipping) {
       return {
+        code: 'tear-risk',
         pct: clampPct(82 + (pull - 3.2) * 8),
         label: 'Tentacle tear risk!',
         level: 'danger',
@@ -99,6 +101,7 @@ export function computeTensionState({
     }
     if (slipping) {
       return {
+        code: 'atd-slip',
         pct: clampPct(Math.max(58, Math.min(92, 64 + slip * 6))),
         label: 'Smooth ATD slip',
         level: 'optimal',
@@ -106,6 +109,7 @@ export function computeTensionState({
     }
     if (pull > 2.2) {
       return {
+        code: 'high-tension',
         pct: clampPct(Math.max(60, (pull / Math.max(limit, 3.2)) * 80)),
         label: 'High tension',
         level: 'hot',
@@ -113,17 +117,19 @@ export function computeTensionState({
     }
     if (pull > 0.1) {
       return {
+        code: 'steady-hold',
         pct: clampPct(Math.max(10, Math.min(62, (pull / limit) * 65))),
         label: 'Steady hold',
         level: 'calm',
       };
     }
-    return { pct: 0, label: 'Ready', level: 'calm' };
+    return { code: 'ready', pct: 0, label: 'Ready', level: 'calm' };
   }
 
   // Sea Bass and general hard-fighting fish
   if (slipping) {
     return {
+      code: 'drag-screaming',
       pct: clampPct(Math.max(62, Math.min(95, 68 + slip * 5))),
       label: 'Drag screaming!',
       level: 'optimal',
@@ -131,6 +137,7 @@ export function computeTensionState({
   }
   if (pull > 6.5) {
     return {
+      code: 'heavy-load',
       pct: clampPct(78 + (pull - 6.5) * 4),
       label: 'Heavy load',
       level: 'hot',
@@ -140,19 +147,21 @@ export function computeTensionState({
     const ratio = pull / limit;
     if (ratio >= 0.85) {
       return {
+        code: 'near-slip',
         pct: clampPct(Math.min(86, ratio * 82)),
         label: 'Near slip',
         level: 'hot',
       };
     }
     return {
+      code: 'holding-firm',
       pct: clampPct(Math.max(10, Math.min(72, ratio * 75))),
       label: 'Holding firm',
       level: 'calm',
     };
   }
 
-  return { pct: 0, label: 'Ready', level: 'calm' };
+  return { code: 'ready', pct: 0, label: 'Ready', level: 'calm' };
 }
 
 /**
@@ -165,7 +174,8 @@ export function computeTensionState({
  * @param {number} params.netOut - Net line out in metres (negative means net retrieved)
  * @param {number} params.grossOut - Total line paid out by drag slip in metres
  * @param {string} params.status - Final drag status string
- * @returns {{ code: 'landed' | 'spooled' | 'tear-risk' | 'locked', title: string, detail: string, tone: 'win' | 'warn' | 'lose', badgeId: string | null }}
+ * @param {number | null} [params.fishDistM] - Remaining hooked fish distance in metres
+ * @returns {{ code: 'landed' | 'landed-close' | 'spooled' | 'tear-risk' | 'locked', title: string, detail: string, tone: 'win' | 'warn' | 'lose', badgeId: string | null, params: { species: string, peak: number, setting: number, gross: number, net: number, fishDist: number | null } }}
  */
 export function evaluateFightVerdict({
   species = 'bigsquid',
@@ -174,12 +184,16 @@ export function evaluateFightVerdict({
   netOut = 0,
   grossOut = 0,
   status = 'Holding',
+  fishDistM,
 } = {}) {
   const peak = Math.max(0, Number(peakPull) || 0);
   const setting = Math.max(0, Number(dragSetting) || 0);
   const gross = Math.max(0, Number(grossOut) || 0);
   const net = Number(netOut) || 0;
+  const rawFishDist = fishDistM === undefined || fishDistM === null ? null : Number(fishDistM);
+  const fishDist = rawFishDist !== null && Number.isFinite(rawFishDist) ? Math.max(0, rawFishDist) : null;
   const squid = isSquidSpecies(species);
+  const params = { species, peak, setting, gross, net, fishDist };
 
   if (status === 'Line exhausted') {
     return {
@@ -188,6 +202,24 @@ export function evaluateFightVerdict({
       detail: `The spool emptied under a ${peak.toFixed(1)} kgf run. Dial the drag up a notch or start with more braid.`,
       tone: 'lose',
       badgeId: null,
+      params,
+    };
+  }
+
+  if (fishDist !== null && fishDist <= 0.6) {
+    return {
+      code: 'landed-close',
+      title: 'Landed at boatside!',
+      detail: squid
+        ? (gross >= 0.05
+            ? `Brought the catch right to boatside (${fishDist.toFixed(1)} m) after cushioning a ${peak.toFixed(1)} kgf jet with ${gross.toFixed(1)} m of smooth ATD slip.`
+            : `Brought the catch right to boatside (${fishDist.toFixed(1)} m) while holding steady against a ${peak.toFixed(1)} kgf run.`)
+        : (gross >= 0.05
+            ? `Reeled the catch all the way to boatside (${fishDist.toFixed(1)} m), absorbing a ${peak.toFixed(1)} kgf surge with ${gross.toFixed(1)} m of ATD slip.`
+            : `Reeled the catch all the way to boatside (${fishDist.toFixed(1)} m), holding solid against a ${peak.toFixed(1)} kgf surge.`),
+      tone: 'win',
+      badgeId: species === 'bass' ? 'trophy-bass' : 'squid-tamer',
+      params,
     };
   }
 
@@ -198,6 +230,7 @@ export function evaluateFightVerdict({
       detail: `At ${setting.toFixed(1)} kgf the spool stayed locked. Soft squid tentacles need smooth ATD slip (try 0.8–2.5 kgf) so jets don't rip the hook free.`,
       tone: 'warn',
       badgeId: null,
+      params,
     };
   }
 
@@ -211,6 +244,7 @@ export function evaluateFightVerdict({
         : `Smooth ATD slip (${gross.toFixed(1)} m) tamed a ${peak.toFixed(1)} kgf surge${retrievedNote}.`,
       tone: 'win',
       badgeId: species === 'bass' ? 'trophy-bass' : 'squid-tamer',
+      params,
     };
   }
 
@@ -222,6 +256,7 @@ export function evaluateFightVerdict({
       : `Held ${peak.toFixed(1)} kgf on a gentle run. Ease the drag slightly to watch the ATD washers cushion a harder jet.`,
     tone: 'win',
     badgeId: species === 'bass' ? 'trophy-bass' : null,
+    params,
   };
 }
 

@@ -20,24 +20,24 @@
   <div class="pins" id="pins"></div>
   <div class="tip" id="tip" hidden></div>
   <div class="scale" id="scale" aria-hidden="true"><i></i><b>10 mm</b></div>
-  <div class="linechip" id="linechip"><i id="line-sw" aria-hidden="true"></i><span id="line-m"></span><button type="button" id="line-reset" hidden>Reset line</button></div>
+  <div class="linechip" id="linechip"><i id="line-sw" aria-hidden="true"></i><span id="line-m"></span><button type="button" id="line-reset" data-i18n="resetLine" hidden>Reset line</button></div>
 
   <header class="title">
     <p class="eyebrow">
       <span class="eyebrow-dot" aria-hidden="true"></span>
-      <span>Daiwa &middot; Eging Reel</span>
-      <span class="eyebrow-pill">ATD Type-L</span>
+      <span data-i18n="eyebrowBrand">Daiwa &middot; Eging Reel</span>
+      <span class="eyebrow-pill" data-i18n="eyebrowTech">ATD Type-L</span>
     </p>
     <h1>
       <span class="hero-word">Emeraldas</span> <span class="hero-accent">Air</span>
-      <small>PC LT2500-H &middot; 2025 &middot; interactive 3D teardown</small>
+      <small data-i18n="heroSubtitle">PC LT2500-H &middot; 2025 &middot; interactive 3D teardown</small>
     </h1>
     <ul class="specs" aria-label="Key specifications">
-      <li><b>175 g</b><span>Weight</span></li>
-      <li><b>5.7 : 1</b><span>Gear ratio</span></li>
-      <li><b>80 cm</b><span>Rated retrieve</span></li>
-      <li><b>10 kgf</b><span>Rated max drag</span></li>
-      <li><b>12 + 1</b><span>Bearings</span></li>
+      <li><b>175 g</b><span data-i18n="specWeight">Weight</span></li>
+      <li><b>5.7 : 1</b><span data-i18n="specGearRatio">Gear ratio</span></li>
+      <li><b>80 cm</b><span data-i18n="specRetrieve">Rated retrieve</span></li>
+      <li><b>10 kgf</b><span data-i18n="specMaxDrag">Rated max drag</span></li>
+      <li><b>12 + 1</b><span data-i18n="specBearings">Bearings</span></li>
     </ul>
   </header>
 
@@ -56,6 +56,18 @@
         <span class="mini-bar" aria-hidden="true"><i id="parts-bar" style="width: 0%"></i></span>
       </span>
       <span class="badge-pill" id="badges-count" aria-label="Badges unlocked">0 / 6</span>
+    </button>
+
+    <button
+      type="button"
+      class="pill-btn pill-lang"
+      id="btn-lang"
+      aria-label="Switch language (English / Français)"
+      title="Switch language EN / FR (L)"
+    >
+      <span class="lang-opt is-active" data-lang-opt="en">EN</span>
+      <span class="lang-sep" aria-hidden="true">/</span>
+      <span class="lang-opt" data-lang-opt="fr">FR</span>
     </button>
 
     <button
@@ -81,14 +93,14 @@
   <section class="badges-pop" id="badges-pop" role="dialog" aria-label="Explorer progress and badges" hidden>
     <div class="pop-head">
       <div>
-        <p class="pop-kicker">Digital Playground</p>
-        <h3>Field Log</h3>
+        <p class="pop-kicker" data-i18n="fieldLogKicker">Digital Playground</p>
+        <h3 data-i18n="fieldLogTitle">Field Log</h3>
       </div>
       <div class="pop-head-right">
         <span class="catch-chip" title="Fish landed in Drag Demo">
           <span aria-hidden="true">🦑</span>
           <b id="catch-count">0</b>
-          <span>landed</span>
+          <span data-i18n="catchUnit">landed</span>
         </span>
         <button type="button" class="pop-close" id="badges-close" aria-label="Close Field Log">&times;</button>
       </div>
@@ -148,40 +160,44 @@
     </div>
 
     <div class="kbd-sheet" aria-label="Keyboard shortcuts">
-      <p class="kbd-title">Quick Keys</p>
+      <p class="kbd-title" data-i18n="kbdTitle">Quick Keys</p>
       <div class="kbd-list">
-        <span><kbd>1</kbd>–<kbd>4</kbd> Camera</span>
-        <span><kbd>Space</kbd> Wind</span>
-        <span><kbd>X</kbd> X-ray</span>
-        <span><kbd>D</kbd> Drag</span>
-        <span><kbd>T</kbd> Theme</span>
-        <span><kbd>R</kbd> Reset</span>
+        <span><kbd>1</kbd>–<kbd>4</kbd> <span data-i18n="kbdCamera">Camera</span></span>
+        <span><kbd data-i18n="kbdSpace">Space</kbd> <span data-i18n="kbdWind">Wind</span></span>
+        <span><kbd>X</kbd> <span data-i18n="kbdXray">X-ray</span></span>
+        <span><kbd>D</kbd> <span data-i18n="kbdDrag">Drag</span></span>
+        <span><kbd>T</kbd> <span data-i18n="kbdTheme">Theme</span></span>
+        <span><kbd>L</kbd> <span data-i18n="kbdLang">EN / FR</span></span>
+        <span><kbd>R</kbd> <span data-i18n="kbdReset">Reset</span></span>
       </div>
     </div>
 
     <div class="pop-foot">
-      <button type="button" class="pop-reset" id="badges-reset">Reset progress</button>
+      <button type="button" class="pop-reset" id="badges-reset" data-i18n="resetProgress">Reset progress</button>
     </div>
   </section>
 
   <nav class="dock" id="dock" aria-label="Quick-view camera presets">
     <button type="button" class="dock-btn" data-cam="hero" aria-pressed="true">
-      <span class="dock-label">Hero</span><kbd>1</kbd>
+      <span class="dock-label" data-i18n="dockHero">Hero</span><kbd>1</kbd>
     </button>
     <button type="button" class="dock-btn" data-cam="spool" aria-pressed="false">
-      <span class="dock-label">Spool</span><kbd>2</kbd>
+      <span class="dock-label" data-i18n="dockSpool">Spool</span><kbd>2</kbd>
     </button>
     <button type="button" class="dock-btn" data-cam="mq" aria-pressed="false">
-      <span class="dock-label">MQ Body</span><kbd>3</kbd>
+      <span class="dock-label" data-i18n="dockMq">MQ Body</span><kbd>3</kbd>
     </button>
     <button type="button" class="dock-btn" data-cam="cutaway" aria-pressed="false">
-      <span class="dock-label">Cutaway</span><kbd>4</kbd>
+      <span class="dock-label" data-i18n="dockCutaway">Cutaway</span><kbd>4</kbd>
     </button>
     <button type="button" class="dock-btn dock-fight" data-cam="fight" aria-pressed="false" hidden>
-      <span class="dock-label">Fight Cam</span><kbd>5</kbd>
+      <span class="dock-label" data-i18n="dockFight">Fight Cam</span><kbd>5</kbd>
+    </button>
+    <button type="button" class="dock-btn dock-rod" data-cam="rod" aria-pressed="false" hidden>
+      <span class="dock-label" data-i18n="dockRod">Rod Bend</span><kbd>6</kbd>
     </button>
     <button type="button" class="dock-btn dock-fish" data-cam="fish" aria-pressed="false" hidden>
-      <span class="dock-label">Fish Cam</span><kbd>6</kbd>
+      <span class="dock-label" data-i18n="dockFish">Fish Cam</span><kbd>7</kbd>
     </button>
   </nav>
 
@@ -193,27 +209,27 @@
     <ul class="parts" id="parts"></ul>
     <div class="controls">
       <div class="row">
-        <button class="btn" id="btn-home" type="button">Whole reel</button>
-        <button class="btn" id="btn-spin" type="button" aria-pressed="false">Turn handle</button>
-        <button class="btn" id="btn-step" type="button">One turn</button>
-        <button class="btn" id="btn-xray" type="button" aria-pressed="false">X-ray</button>
-        <button class="btn" id="btn-pins" type="button" aria-pressed="true">Labels</button>
-        <button class="btn" id="btn-bail" type="button" aria-pressed="false">Open bail</button>
-        <button class="btn" id="btn-cast" type="button">Cast 5 m</button>
-        <button class="btn" id="btn-strip" type="button" aria-pressed="false">Strip down</button>
-        <button class="btn" id="btn-drag" type="button" aria-pressed="false">Drag demo</button>
-        <button class="btn" id="btn-sound" type="button" aria-pressed="true">Sound</button>
+        <button class="btn" id="btn-home" type="button" data-i18n="btnHome">Whole reel</button>
+        <button class="btn" id="btn-spin" type="button" aria-pressed="false" data-i18n="btnSpin">Turn handle</button>
+        <button class="btn" id="btn-step" type="button" data-i18n="btnStep">One turn</button>
+        <button class="btn" id="btn-xray" type="button" aria-pressed="false" data-i18n="btnXray">X-ray</button>
+        <button class="btn" id="btn-pins" type="button" aria-pressed="true" data-i18n="btnPins">Labels</button>
+        <button class="btn" id="btn-bail" type="button" aria-pressed="false" data-i18n="btnBailOpen">Open bail</button>
+        <button class="btn" id="btn-cast" type="button" data-i18n="btnCast">Cast 5 m</button>
+        <button class="btn" id="btn-strip" type="button" aria-pressed="false" data-i18n="btnStrip">Strip down</button>
+        <button class="btn" id="btn-drag" type="button" aria-pressed="false" data-i18n="btnDrag">Drag demo</button>
+        <button class="btn" id="btn-sound" type="button" aria-pressed="true" data-i18n="btnSound">Sound</button>
       </div>
       <div class="slider">
-        <label for="explode">Explode</label>
+        <label for="explode" data-i18n="sliderExplode">Explode</label>
         <input id="explode" type="range" min="0" max="100" value="0">
       </div>
       <div class="slider">
-        <label for="cut">Cut</label>
+        <label for="cut" data-i18n="sliderCut">Cut</label>
         <input id="cut" type="range" min="0" max="100" value="0">
       </div>
       <div class="slider">
-        <label for="speed">Speed</label>
+        <label for="speed" data-i18n="sliderSpeed">Speed</label>
         <input id="speed" type="range" min="5" max="300" step="5" value="50">
         <output id="speed-out" for="speed"></output>
       </div>
@@ -221,7 +237,7 @@
         <span id="pickup-readout"></span>
         <span id="drivetrain-readout"></span>
       </p>
-      <p class="note">Daiwa ratings appear above. The model groups parts for teaching and uses estimated dimensions and motion.</p>
+      <p class="note" data-i18n="disclaimerNote">Daiwa ratings appear above. The model groups parts for teaching and uses estimated dimensions and motion.</p>
     </div>
   </aside>
 </div>

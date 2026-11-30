@@ -50,6 +50,15 @@ export function stepLineInventory(currentM, cap, retrieveM, payoutM) {
   return { nextM, retrieved, paid, gain };
 }
 
+// Fish distance from reel ONLY decreases when the user reels in (retrievedM > 0),
+// and increases whenever line pays out off the spool (paidM > 0).
+export function stepFightDistance(currentDistM, paidM, retrievedM) {
+  const cur = Math.max(0, Number.isFinite(currentDistM) ? currentDistM : 0);
+  const paid = Math.max(0, Number.isFinite(paidM) ? paidM : 0);
+  const retrieved = Math.max(0, Number.isFinite(retrievedM) ? retrievedM : 0);
+  return Math.max(0, cur + paid - retrieved);
+}
+
 function lerp(a, b, t) {
   return a + (b - a) * t;
 }

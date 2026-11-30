@@ -43,7 +43,7 @@ function niceMax(v) {
   return Math.ceil(v);
 }
 
-export function drawDragChart({ canvas, tip, drag, fish, fullRadius, currentRadius }) {
+export function drawDragChart({ canvas, tip, drag, fish, fullRadius, currentRadius, i18n }) {
   if (!canvas) return;
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
@@ -144,7 +144,9 @@ export function drawDragChart({ canvas, tip, drag, fish, fullRadius, currentRadi
     c.textAlign = 'center';
     c.font = '500 12px ' + col('--font-body');
     const ph = h - Tp - B;
-    c.fillText(drag.run ? drag.status : 'Press Fish pulls to start', (L + w - R) / 2, Tp + ph * (yD < Tp + ph / 2 ? 0.74 : 0.3));
+    const statusText = i18n ? i18n.dragStatusLabel(drag.status) : drag.status;
+    const promptText = i18n ? i18n.t('chartPrompt') : 'Press Fish pulls to start';
+    c.fillText(drag.run ? statusText : promptText, (L + w - R) / 2, Tp + ph * (yD < Tp + ph / 2 ? 0.74 : 0.3));
   }
 
   if (drag.hoverT !== null && hist.length) {
@@ -163,11 +165,23 @@ export function drawDragChart({ canvas, tip, drag, fish, fullRadius, currentRadi
       const bv = document.createElement('b');
       bv.textContent = best.pull.toFixed(1) + ' kgf';
       tip.appendChild(bv);
-      tip.appendChild(document.createTextNode(' pull at ' + best.t.toFixed(1) + ' s'));
+      const statusStr = i18n ? i18n.dragStatusLabel(best.status) : best.status;
+      const dirStr = i18n ? i18n.t(best.net < 0 ? 'dirIn' : 'dirOut') : (best.net < 0 ? 'in' : 'out');
+      tip.appendChild(document.createTextNode(
+        i18n ? ' ' + i18n.t('chartTipPull', { t: best.t.toFixed(1) }) : ' pull at ' + best.t.toFixed(1) + ' s'
+      ));
       tip.appendChild(document.createElement('br'));
-      tip.appendChild(document.createTextNode(best.limit.toFixed(1) + ' kgf threshold · ' + best.status));
+      tip.appendChild(document.createTextNode(
+        i18n
+          ? i18n.t('chartTipThreshold', { limit: best.limit.toFixed(1), status: statusStr })
+          : best.limit.toFixed(1) + ' kgf threshold · ' + best.status
+      ));
       tip.appendChild(document.createElement('br'));
-      tip.appendChild(document.createTextNode(best.out.toFixed(1) + ' m from spool · ' + Math.abs(best.net).toFixed(1) + ' m net ' + (best.net < 0 ? 'in' : 'out')));
+      tip.appendChild(document.createTextNode(
+        i18n
+          ? i18n.t('chartTipLine', { out: best.out.toFixed(1), net: Math.abs(best.net).toFixed(1), dir: dirStr })
+          : best.out.toFixed(1) + ' m from spool · ' + Math.abs(best.net).toFixed(1) + ' m net ' + (best.net < 0 ? 'in' : 'out')
+      ));
       const tx = Math.max(0, Math.min(hx + 10, w - tip.offsetWidth));
       tip.style.transform = `translate(${tx}px,${Tp - 4}px)`;
     }

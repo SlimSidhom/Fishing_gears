@@ -9,6 +9,7 @@ import {
   recordWraps,
   sectionOf,
   shouldTripBail,
+  stepFightDistance,
   stepLineInventory,
 } from '../src/physics/kinematics.js';
 
@@ -99,4 +100,19 @@ test('recordWraps samples colour and angle grids, rolls back on payout, and trim
   clearWrapState(st);
   assert.equal(st.wraps.length, 0);
   assert.equal(st.wrapTip, null);
+});
+
+test('stepFightDistance grows on drag payout, holds when idle, and shrinks only while reeling', () => {
+  const afterRun = stepFightDistance(15, 3.4, 0);
+  assert(Math.abs(afterRun - 18.4) < 1e-12);
+
+  // Idle after run: fish stays at 18.4 m (never snaps back automatically)
+  assert.equal(stepFightDistance(afterRun, 0, 0), afterRun);
+
+  // Reeling pulls fish closer; simultaneous payout + retrieve adjusts by net difference
+  assert(Math.abs(stepFightDistance(afterRun, 0, 2.4) - 16.0) < 1e-12);
+  assert(Math.abs(stepFightDistance(16.0, 1.5, 0.5) - 17.0) < 1e-12);
+
+  // Clamps cleanly at 0 m boatside
+  assert.equal(stepFightDistance(0.4, 0, 1.2), 0);
 });

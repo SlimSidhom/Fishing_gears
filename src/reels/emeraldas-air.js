@@ -738,17 +738,20 @@ export function buildEmeraldasAir(scene) {
     mesh(g, inlayGeo, MAT.charcoal(), [0, 0, -BODY_HALF + 0.01]);
   })();
 
-  // Ghost of the rod and first stripping guide, for context only
+  // Ghost of the rod and first stripping guide, for context outside Drag Demo
+  const ghostGroup = new T.Group();
+  ghostGroup.name = 'ghostRodContext';
+  root.add(ghostGroup);
   (function () {
     const ghost = new T.MeshStandardMaterial({ color: 0x8c949c, transparent: true, opacity: 0.14, roughness: 0.6, depthWrite: false });
     const m = new T.Mesh(cylX(0.5, -5.5, 75, 48), ghost);
-    m.position.set(0, 8.8, 0); root.add(m); m.userData.ghost = true;
+    m.position.set(0, 8.8, 0); ghostGroup.add(m); m.userData.ghost = true;
     const gm = new T.MeshStandardMaterial({ color: 0x8c949c, metalness: 0.6, roughness: 0.4, transparent: true, opacity: 0.45, depthWrite: false });
     const ringG = new T.TorusGeometry(1.0, 0.08, 12, 64); ringG.rotateY(Math.PI / 2);
-    const gr = new T.Mesh(ringG, gm); gr.position.set(GUIDE_X, GUIDE_Y, 0); root.add(gr); gr.userData.ghost = true;
+    const gr = new T.Mesh(ringG, gm); gr.position.set(GUIDE_X, GUIDE_Y, 0); ghostGroup.add(gr); gr.userData.ghost = true;
     [-1, 1].forEach((k) => {
       const leg = new T.Mesh(rodBetween([GUIDE_X, GUIDE_Y + 1.0, k * 0.15], [GUIDE_X - 1.4 * k, 8.4, k * 0.4], 0.05, 0.05), gm);
-      root.add(leg); leg.userData.ghost = true;
+      ghostGroup.add(leg); leg.userData.ghost = true;
     });
   })();
 
@@ -1094,6 +1097,7 @@ export function buildEmeraldasAir(scene) {
 
   return {
     root,
+    ghostGroup,
     osc,
     rotorSpin,
     handleSpin,

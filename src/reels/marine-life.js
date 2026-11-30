@@ -14,6 +14,13 @@ function lerp(a, b, t) {
   return a + (b - a) * t;
 }
 
+function wrapAngle(a) {
+  let r = a;
+  while (r > Math.PI) r -= Math.PI * 2;
+  while (r <= -Math.PI) r += Math.PI * 2;
+  return r;
+}
+
 function makeCanvas(w, h) {
   const c = document.createElement('canvas');
   c.width = w;
@@ -24,32 +31,61 @@ function makeCanvas(w, h) {
 /* ----------------------------------------------------- procedural textures */
 
 function createWaterSurfaceTexture() {
-  const c = makeCanvas(256, 256);
+  const c = makeCanvas(512, 256);
   const g = c.getContext('2d');
-  g.clearRect(0, 0, 256, 256);
+  g.clearRect(0, 0, 512, 256);
 
-  // Soft cyan-emerald water body with feathered radial edges
-  const base = g.createRadialGradient(128, 128, 22, 128, 128, 126);
-  base.addColorStop(0.0, 'rgba(64, 224, 232, 0.72)');
-  base.addColorStop(0.55, 'rgba(24, 178, 198, 0.50)');
-  base.addColorStop(0.84, 'rgba(12, 128, 154, 0.18)');
-  base.addColorStop(1.0, 'rgba(8, 92, 118, 0.0)');
+  // Rich cyan-emerald translucent water sheet with broad saturated body (visible in Day Chart & Night Sea)
+  g.save();
+  g.translate(256, 128);
+  g.scale(2.0, 1.0);
+  const base = g.createRadialGradient(0, 0, 18, 0, 0, 124);
+  base.addColorStop(0.0, 'rgba(20, 186, 206, 0.86)');
+  base.addColorStop(0.58, 'rgba(12, 150, 178, 0.74)');
+  base.addColorStop(0.84, 'rgba(8, 108, 140, 0.36)');
+  base.addColorStop(1.0, 'rgba(6, 74, 104, 0.0)');
   g.fillStyle = base;
-  g.fillRect(0, 0, 256, 256);
+  g.fillRect(-128, -128, 256, 256);
+  g.restore();
 
-  // Subtle caustic shimmer cells masked inside the radial oval
+  // Layered deep teal troughs & shimmering caustic cells masked inside the radial oval
   g.save();
   g.globalCompositeOperation = 'source-atop';
-  g.strokeStyle = 'rgba(210, 255, 255, 0.36)';
-  g.lineWidth = 2.2;
-  for (let i = 0; i < 16; i++) {
-    const cx = 32 + ((i * 53) % 192);
-    const cy = 28 + ((i * 79) % 200);
-    const rx = 18 + (i % 5) * 7;
+
+  // Deep ocean ripple bands for crisp contrast on bright Day Chart mode
+  g.strokeStyle = 'rgba(4, 68, 92, 0.28)';
+  g.lineWidth = 4.2;
+  for (let i = 0; i < 14; i++) {
+    const cx = 34 + ((i * 73) % 444);
+    const cy = 26 + ((i * 59) % 204);
+    const rx = 28 + (i % 5) * 11;
     const ry = 10 + (i % 4) * 5;
     g.beginPath();
-    g.ellipse(cx, cy, rx, ry, (i * 0.6) % Math.PI, 0, Math.PI * 2);
+    g.ellipse(cx, cy, rx, ry, (i * 0.45) % Math.PI, 0, Math.PI * 2);
     g.stroke();
+  }
+
+  // Luminous aqua-white caustic highlights for sparkle in both Night Sea & Day Chart
+  g.strokeStyle = 'rgba(218, 255, 255, 0.46)';
+  g.lineWidth = 2.4;
+  for (let i = 0; i < 28; i++) {
+    const cx = 28 + ((i * 61) % 456);
+    const cy = 24 + ((i * 83) % 208);
+    const rx = 18 + (i % 6) * 8;
+    const ry = 9 + (i % 4) * 5;
+    g.beginPath();
+    g.ellipse(cx, cy, rx, ry, (i * 0.55) % Math.PI, 0, Math.PI * 2);
+    g.stroke();
+  }
+
+  // Subtle surface glint streaks
+  g.fillStyle = 'rgba(235, 255, 255, 0.22)';
+  for (let i = 0; i < 20; i++) {
+    const cx = 40 + ((i * 97) % 432);
+    const cy = 32 + ((i * 47) % 192);
+    g.beginPath();
+    g.ellipse(cx, cy, 14 + (i % 4) * 6, 3.2, (i % 3) * 0.14 - 0.14, 0, Math.PI * 2);
+    g.fill();
   }
   g.restore();
 
@@ -63,24 +99,39 @@ function createCausticDiscTexture() {
   const g = c.getContext('2d');
   g.clearRect(0, 0, 256, 256);
 
-  const rad = g.createRadialGradient(128, 128, 10, 128, 128, 124);
-  rad.addColorStop(0.0, 'rgba(32, 198, 212, 0.34)');
-  rad.addColorStop(0.45, 'rgba(14, 134, 164, 0.18)');
-  rad.addColorStop(0.78, 'rgba(8, 72, 104, 0.06)');
-  rad.addColorStop(1.0, 'rgba(6, 48, 74, 0.0)');
+  // Deep marine teal seabed halo that reads clearly on both bright Day Chart and dark Night Sea
+  const rad = g.createRadialGradient(128, 128, 14, 128, 128, 124);
+  rad.addColorStop(0.0, 'rgba(10, 108, 138, 0.62)');
+  rad.addColorStop(0.48, 'rgba(8, 78, 110, 0.40)');
+  rad.addColorStop(0.80, 'rgba(5, 48, 78, 0.14)');
+  rad.addColorStop(1.0, 'rgba(4, 34, 58, 0.0)');
   g.fillStyle = rad;
   g.fillRect(0, 0, 256, 256);
 
   g.save();
   g.globalCompositeOperation = 'source-atop';
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * Math.PI * 2;
-    const dist = 22 + (i % 3) * 26;
+  // Luminous cyan-emerald caustic rings
+  g.strokeStyle = 'rgba(128, 248, 255, 0.42)';
+  g.lineWidth = 2.0;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const dist = 20 + (i % 3) * 28;
     const x = 128 + Math.cos(a) * dist;
     const y = 128 + Math.sin(a) * dist;
-    const r = 14 + (i % 4) * 6;
+    const rx = 14 + (i % 4) * 6;
+    const ry = 10 + ((i + 2) % 3) * 5;
+    g.beginPath();
+    g.ellipse(x, y, rx, ry, a * 0.7, 0, Math.PI * 2);
+    g.stroke();
+  }
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2 + 0.2;
+    const dist = 18 + (i % 3) * 26;
+    const x = 128 + Math.cos(a) * dist;
+    const y = 128 + Math.sin(a) * dist;
+    const r = 13 + (i % 4) * 6;
     const spot = g.createRadialGradient(x, y, 2, x, y, r);
-    spot.addColorStop(0, 'rgba(165, 252, 255, 0.28)');
+    spot.addColorStop(0, 'rgba(165, 252, 255, 0.42)');
     spot.addColorStop(1, 'rgba(165, 252, 255, 0.0)');
     g.fillStyle = spot;
     g.beginPath();
@@ -100,10 +151,11 @@ function createLightBeamTexture() {
   g.clearRect(0, 0, 64, 128);
 
   const vGrad = g.createLinearGradient(0, 0, 0, 128);
-  vGrad.addColorStop(0.0, 'rgba(165, 248, 255, 0.0)');
-  vGrad.addColorStop(0.14, 'rgba(155, 246, 255, 0.24)');
-  vGrad.addColorStop(0.55, 'rgba(84, 214, 232, 0.10)');
-  vGrad.addColorStop(1.0, 'rgba(32, 160, 192, 0.0)');
+  vGrad.addColorStop(0.0, 'rgba(28, 198, 214, 0.0)');
+  vGrad.addColorStop(0.10, 'rgba(42, 212, 224, 0.44)');
+  vGrad.addColorStop(0.45, 'rgba(24, 178, 200, 0.24)');
+  vGrad.addColorStop(0.82, 'rgba(14, 134, 166, 0.08)');
+  vGrad.addColorStop(1.0, 'rgba(10, 100, 132, 0.0)');
   g.fillStyle = vGrad;
   g.fillRect(0, 0, 64, 128);
 
@@ -111,8 +163,8 @@ function createLightBeamTexture() {
   g.globalCompositeOperation = 'destination-in';
   const hGrad = g.createLinearGradient(0, 0, 64, 0);
   hGrad.addColorStop(0.0, 'rgba(255,255,255,0)');
-  hGrad.addColorStop(0.32, 'rgba(255,255,255,1)');
-  hGrad.addColorStop(0.68, 'rgba(255,255,255,1)');
+  hGrad.addColorStop(0.30, 'rgba(255,255,255,1)');
+  hGrad.addColorStop(0.70, 'rgba(255,255,255,1)');
   hGrad.addColorStop(1.0, 'rgba(255,255,255,0)');
   g.fillStyle = hGrad;
   g.fillRect(0, 0, 64, 128);
@@ -1259,9 +1311,10 @@ function buildSeaBassRig() {
     headSeg.add(pv);
   });
 
-  // Minnow lure hooked right in the Sea Bass's open jaw, extending cleanly forward toward the taut braid!
+  // Minnow lure hooked cleanly at the corner of the Sea Bass's open jaw;
+  // pivots smoothly forward when pulled toward the reel or back along the cheek when charging away!
   const lurePivot = new T.Group();
-  lurePivot.position.set(4.36, -0.16, 0.0);
+  lurePivot.position.set(4.24, -0.16, -0.22);
   headSeg.add(lurePivot);
   const minnow = buildMinnowLure();
   minnow.group.position.set(1.05, 0.0, 0.0);
@@ -1365,13 +1418,19 @@ function buildSeaBassRig() {
   gillBubbleMarker.position.set(2.2, 0.0, 0.4);
   headSeg.add(gillBubbleMarker);
 
-  function updateBass(t, pullRatio, slipFactor) {
+  // Exterior cheek/gill clearance guide for braid routing when bass steers away from the reel
+  const flankGuideMarker = new T.Object3D();
+  flankGuideMarker.position.set(-0.25, 0.14, -1.45);
+  rig.add(flankGuideMarker);
+
+  function updateBass(t, pullRatio, slipFactor, yaw, flankSide) {
     // High-energy S-wave tail whip proportional to pullKgf & slip
     const swimFreq = 5.6 + pullRatio * 12.5 + slipFactor * 5.0;
     const amp = 0.14 + pullRatio * 0.30 + slipFactor * 0.12;
 
     // Head-shake + counter-yaw
-    headSeg.rotation.y = Math.sin(t * swimFreq) * (amp * 0.38);
+    const headYaw = Math.sin(t * swimFreq) * (amp * 0.36);
+    headSeg.rotation.y = headYaw;
     midSeg.rotation.y = Math.sin(t * swimFreq - 1.05) * (amp * 0.92);
     tailSeg.rotation.y = Math.sin(t * swimFreq - 2.15) * (amp * 1.48);
 
@@ -1386,14 +1445,46 @@ function buildSeaBassRig() {
       pf.pivot.rotation.z = -0.18 - Math.cos(t * (swimFreq * 0.55)) * 0.12;
     }
 
-    // Lure stays aligned with taut line pulling back toward -X relative to head-shake
-    lurePivot.rotation.y = -headSeg.rotation.y * 0.75 + Math.sin(t * 14.0) * (0.04 + pullRatio * 0.05);
+    // Hook minnow lure cleanly at the exterior corner of the bass's jaw
+    const side = flankSide < 0 ? -1 : 1;
+    const awayFactor = clamp((Math.cos(yaw) + 0.15) / 1.15, 0, 1);
+    const jawZ = side * lerp(0.20, 0.28, awayFactor);
+    lurePivot.position.set(4.24, -0.16, jawZ);
+
+    // Angle lure smoothly toward the reel (-X in stage => (-cos(yaw), -sin(yaw)) in bass rig space),
+    // swept cleanly back along the exterior cheek when running away so it never clips the gill cover
+    const rawReelYaw = Math.atan2(Math.sin(yaw), -Math.cos(yaw));
+    const maxSweep = 2.64;
+    const targetLureYaw = Math.abs(rawReelYaw) > maxSweep ? -side * maxSweep : rawReelYaw;
+    const lureWobble = Math.sin(t * 14.0) * (0.03 + pullRatio * 0.045);
+    let desiredLureYaw = targetLureYaw - headYaw * 0.72 + lureWobble;
+    if (awayFactor > 0.35) {
+      if (side < 0) desiredLureYaw = clamp(desiredLureYaw, 0.4, 2.68);
+      else desiredLureYaw = clamp(desiredLureYaw, -2.68, -0.4);
+    } else {
+      desiredLureYaw = clamp(desiredLureYaw, -2.68, 2.68);
+    }
+    lurePivot.rotation.y = desiredLureYaw;
+
+    // Compute smooth exterior flank clearance waypoint outside the hooked gill/cheek (|z| >= 1.45)
+    const ch = Math.cos(headYaw);
+    const sh = Math.sin(headYaw);
+    const pivotX = 4.24 * ch + jawZ * sh;
+    const pivotZ = -4.24 * sh + jawZ * ch;
+    const totalLureYaw = headYaw + desiredLureYaw;
+    const estAttachX = pivotX + 2.27 * Math.cos(totalLureYaw);
+    const estAttachZ = pivotZ - 2.27 * Math.sin(totalLureYaw);
+    const flankX = estAttachX - Math.cos(yaw) * 2.6;
+    const rawFlankZ = estAttachZ - Math.sin(yaw) * 2.6;
+    const flankZ = side * Math.max(1.45, side * rawFlankZ);
+    flankGuideMarker.position.set(flankX, 0.14, flankZ);
   }
 
   return {
     group: rig,
     attachMarker: minnow.attachMarker,
     siphonMarker: gillBubbleMarker,
+    flankGuideMarker,
     update: updateBass,
   };
 }
@@ -1401,90 +1492,96 @@ function buildSeaBassRig() {
 /* ----------------------------------------------------- main factory export */
 
 export function createMarineLife(root) {
+  const WATER_Y = -13.5;
+  const CREATURE_SCALE = 1.55;
+  const EMPTY_PARAMS = {};
+
   const stageGroup = new T.Group();
   stageGroup.name = 'marineLifeStage';
   stageGroup.visible = false;
   root.add(stageGroup);
 
   /* --- Stylized underwater environment ----------------------------------- */
+  // Broad water surface at y = -13.5 spanning x ∈ [54, 235], z ∈ [-42, 42]
   const waterTex = createWaterSurfaceTexture();
-  const waterGeo = new T.PlaneGeometry(26, 18, 38, 24);
+  const waterGeo = new T.PlaneGeometry(181, 84, 56, 26);
   waterGeo.rotateX(-Math.PI / 2);
   const waterBasePos = new Float32Array(waterGeo.attributes.position.array);
   const waterMat = new T.MeshPhysicalMaterial({
     map: waterTex,
-    color: 0x3ad8e8,
-    emissive: 0x094456,
-    emissiveIntensity: 0.45,
-    roughness: 0.10,
-    metalness: 0.12,
+    color: 0x26cce0,
+    emissive: 0x074b5e,
+    emissiveIntensity: 0.48,
+    roughness: 0.09,
+    metalness: 0.14,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.08,
+    clearcoatRoughness: 0.07,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.78,
     side: T.DoubleSide,
     depthWrite: false,
   });
   const waterSurface = new T.Mesh(waterGeo, waterMat);
-  waterSurface.position.set(19.5, 1.42, 0.0);
+  waterSurface.position.set(144.5, WATER_Y, 0.0);
   stageGroup.add(waterSurface);
 
-  // Soft caustic depth disc floating below the fight zone
+  // Caustic depth disc floating below the fight zone at y = -32 (tracks creature X)
   const causticTex = createCausticDiscTexture();
-  const causticGeo = new T.PlaneGeometry(24, 14);
+  const causticGeo = new T.PlaneGeometry(92, 54);
   causticGeo.rotateX(-Math.PI / 2);
   const causticMat = new T.MeshBasicMaterial({
     map: causticTex,
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.70,
     depthWrite: false,
-    blending: T.AdditiveBlending,
     side: T.DoubleSide,
   });
   const causticDisc = new T.Mesh(causticGeo, causticMat);
-  causticDisc.position.set(19.0, -5.0, 0.0);
+  causticDisc.position.set(109.0, -32.0, 0.0);
   stageGroup.add(causticDisc);
 
-  // Subtle angled underwater light-beam shafts descending from the surface
+  // Angled underwater sunbeam shafts descending from y = -13.5 down to y = -30 (track creature X)
   const beamTex = createLightBeamTexture();
   const beamMat = new T.MeshBasicMaterial({
     map: beamTex,
-    color: 0x9ef6ff,
+    color: 0x38e2f0,
     transparent: true,
-    opacity: 0.22,
+    opacity: 0.42,
     depthWrite: false,
-    blending: T.AdditiveBlending,
     side: T.DoubleSide,
   });
   const beams = [];
   const beamConfigs = [
-    { x: 17.5, y: -1.4, z: -2.2, w: 3.2, h: 6.8, rz: -0.22, ry: 0.15, phase: 0.0 },
-    { x: 22.0, y: -1.6, z: 1.8, w: 4.0, h: 7.4, rz: -0.26, ry: -0.20, phase: 1.4 },
-    { x: 26.8, y: -1.5, z: -1.6, w: 3.6, h: 7.0, rz: -0.20, ry: 0.25, phase: 2.7 },
-    { x: 30.2, y: -1.4, z: 1.2, w: 3.0, h: 6.4, rz: -0.24, ry: -0.10, phase: 4.1 },
+    { ox: -22.0, y: -21.7, z: -7.5, w: 6.8, h: 17.6, rz: -0.20, ry: 0.18, phase: 0.0 },
+    { ox: -10.5, y: -21.9, z: 6.2, w: 8.2, h: 18.2, rz: -0.24, ry: -0.22, phase: 1.3 },
+    { ox: 1.5, y: -21.8, z: -5.8, w: 7.6, h: 17.8, rz: -0.19, ry: 0.25, phase: 2.6 },
+    { ox: 12.5, y: -21.7, z: 4.8, w: 7.2, h: 17.2, rz: -0.23, ry: -0.14, phase: 3.9 },
+    { ox: 23.0, y: -21.6, z: -4.2, w: 6.4, h: 16.8, rz: -0.21, ry: 0.12, phase: 5.1 },
   ];
   beamConfigs.forEach((cfg) => {
     const m = new T.Mesh(new T.PlaneGeometry(cfg.w, cfg.h), beamMat);
-    m.position.set(cfg.x, cfg.y, cfg.z);
+    m.position.set(109.0 + cfg.ox, cfg.y, cfg.z);
     m.rotation.set(0, cfg.ry, cfg.rz);
     stageGroup.add(m);
     beams.push({ mesh: m, cfg });
   });
 
-  // Subtle aqua fill lights inside the fight zone (toggled in setVisible)
-  const aquaTopLight = new T.PointLight(0x88eeff, 1.35, 38, 1.4);
-  aquaTopLight.position.set(22.5, 3.6, -7.5); // local -Z => world +Z (camera-facing side)
+  // Underwater aqua fill lights bathing the fight zone (toggled in setVisible, track creature X)
+  const aquaTopLight = new T.PointLight(0x7aeaff, 2.2, 85, 1.25);
+  aquaTopLight.position.set(109.0, -9.0, -14.0); // local -Z => world +Z (camera-facing side)
   aquaTopLight.visible = false;
   stageGroup.add(aquaTopLight);
 
-  const aquaBounceLight = new T.PointLight(0x1690b8, 0.72, 30, 1.5);
-  aquaBounceLight.position.set(23.0, -4.8, 3.5);
+  const aquaBounceLight = new T.PointLight(0x149ec4, 1.25, 70, 1.3);
+  aquaBounceLight.position.set(109.0, -31.0, 6.0);
   aquaBounceLight.visible = false;
   stageGroup.add(aquaBounceLight);
 
-  /* --- Three procedural 3D creatures ------------------------------------- */
+  /* --- Three procedural 3D creatures (1.55x bold hero scale) ------------- */
   const creaturePivot = new T.Group();
-  creaturePivot.position.set(17.8, -1.8, 0);
+  creaturePivot.rotation.order = 'YZX';
+  creaturePivot.scale.setScalar(CREATURE_SCALE);
+  creaturePivot.position.set(109.0, -20.4, 0.0);
   stageGroup.add(creaturePivot);
 
   const rigs = {
@@ -1498,19 +1595,19 @@ export function createMarineLife(root) {
     creaturePivot.add(rigs[k].group);
   });
 
-  /* --- Instanced rising bubbles (36 spheres) ----------------------------- */
-  const BUBBLE_COUNT = 36;
+  /* --- Instanced rising bubbles (44 spheres) ----------------------------- */
+  const BUBBLE_COUNT = 44;
   const bubbleGeo = new T.SphereGeometry(1, 10, 8);
   const bubbleMat = new T.MeshPhysicalMaterial({
-    color: 0xdffaff,
-    emissive: 0x3298b8,
-    emissiveIntensity: 0.25,
+    color: 0xcff8ff,
+    emissive: 0x1680a6,
+    emissiveIntensity: 0.35,
     roughness: 0.05,
     metalness: 0.08,
     clearcoat: 1.0,
     clearcoatRoughness: 0.04,
     transparent: true,
-    opacity: 0.50,
+    opacity: 0.58,
     depthWrite: false,
   });
   const bubbleMesh = new T.InstancedMesh(bubbleGeo, bubbleMat, BUBBLE_COUNT);
@@ -1523,19 +1620,22 @@ export function createMarineLife(root) {
   const tmpColor = new T.Color();
   const tmpEmitPos = new T.Vector3();
   const tmpAttachPos = new T.Vector3();
+  const tmpFlankPos = new T.Vector3();
+  const waypoints1 = [tmpAttachPos];
+  const waypoints2 = [tmpFlankPos, tmpAttachPos];
 
   for (let i = 0; i < BUBBLE_COUNT; i++) {
     bubbles.push({
       active: false,
-      x: 20,
-      y: -2,
+      x: 109,
+      y: -20,
       z: 0,
       vx: 0,
-      vy: 1,
+      vy: 2,
       vz: 0,
       age: 0,
-      life: 1.4,
-      r: 0.1,
+      life: 2.0,
+      r: 0.16,
       phase: i * 1.13,
     });
     dummy.position.set(0, -999, 0);
@@ -1545,8 +1645,8 @@ export function createMarineLife(root) {
   }
   bubbleMesh.instanceMatrix.needsUpdate = true;
 
-  /* --- Instanced squid ink-puff particles (28 spheres) ------------------- */
-  const INK_COUNT = 28;
+  /* --- Instanced squid ink-puff particles (32 spheres) ------------------- */
+  const INK_COUNT = 32;
   const inkGeo = new T.SphereGeometry(1, 10, 8);
   const inkMat = new T.MeshStandardMaterial({
     color: 0xffffff,
@@ -1555,7 +1655,7 @@ export function createMarineLife(root) {
     roughness: 0.92,
     metalness: 0.0,
     transparent: true,
-    opacity: 0.66,
+    opacity: 0.68,
     depthWrite: false,
   });
   const inkMesh = new T.InstancedMesh(inkGeo, inkMat, INK_COUNT);
@@ -1567,16 +1667,16 @@ export function createMarineLife(root) {
   for (let i = 0; i < INK_COUNT; i++) {
     inkPuffs.push({
       active: false,
-      x: 20,
-      y: -2,
+      x: 109,
+      y: -20,
       z: 0,
       vx: 0,
       vy: 0,
       vz: 0,
       age: 0,
-      life: 1.3,
-      r0: 0.2,
-      r1: 1.1,
+      life: 1.5,
+      r0: 0.32,
+      r1: 1.65,
       rot: i * 0.7,
     });
     dummy.position.set(0, -999, 0);
@@ -1590,13 +1690,23 @@ export function createMarineLife(root) {
 
   /* --- Internal simulation & animation state ----------------------------- */
   let currentSpecies = 'squid';
-  let smoothX = 17.8;
-  let smoothY = -1.8;
+  let hasInitialPose = false;
+  let smoothX = 109.0;
+  let smoothY = -20.4;
   let smoothZ = 0.0;
   let smoothPull = 0.0;
   let smoothSlip = 0.0;
   let flashLevel = 0.0;
   let animTime = 0.0;
+  let stageFocusX = 109.0;
+
+  // Dynamic Sea Bass steering state machine
+  let bassYaw = Math.PI - 0.45;
+  let steerSign = 1;
+  let prevBassPulling = false;
+  let bassSteerTimer = 0.0;
+  let bassFlankSide = -1;
+
   let bubbleNext = 0;
   let bubbleTimer = 0.0;
   let inkNext = 0;
@@ -1623,15 +1733,15 @@ export function createMarineLife(root) {
     const b = bubbles[bubbleNext];
     bubbleNext = (bubbleNext + 1) % BUBBLE_COUNT;
     b.active = true;
-    b.x = origin.x + (nextRand() - 0.5) * 1.1;
-    b.y = origin.y + (nextRand() - 0.5) * 0.5;
-    b.z = origin.z + (nextRand() - 0.5) * 0.9;
-    b.vx = -0.6 - nextRand() * 1.4 - intensity * 1.2;
-    b.vy = 1.2 + nextRand() * 1.3 + intensity * 0.9;
-    b.vz = (nextRand() - 0.5) * 0.9;
+    b.x = origin.x + (nextRand() - 0.5) * 1.65;
+    b.y = origin.y + (nextRand() - 0.5) * 0.75;
+    b.z = origin.z + (nextRand() - 0.5) * 1.35;
+    b.vx = -0.9 - nextRand() * 1.8 - intensity * 1.6;
+    b.vy = 2.6 + nextRand() * 2.2 + intensity * 1.5;
+    b.vz = (nextRand() - 0.5) * 1.35;
     b.age = 0;
-    b.life = 1.1 + nextRand() * 1.1;
-    b.r = 0.075 + nextRand() * 0.145;
+    b.life = 1.8 + nextRand() * 1.6;
+    b.r = 0.13 + nextRand() * 0.24;
   }
 
   function spawnInkBurst(origin, isBig) {
@@ -1640,16 +1750,16 @@ export function createMarineLife(root) {
       const p = inkPuffs[inkNext];
       inkNext = (inkNext + 1) % INK_COUNT;
       p.active = true;
-      p.x = origin.x + (nextRand() - 0.5) * 0.45;
-      p.y = origin.y + (nextRand() - 0.5) * 0.35;
-      p.z = origin.z + (nextRand() - 0.5) * 0.45;
-      p.vx = -(2.4 + nextRand() * 2.6) * (isBig ? 1.2 : 1.0);
-      p.vy = (nextRand() - 0.42) * 1.3;
-      p.vz = (nextRand() - 0.5) * 1.6;
+      p.x = origin.x + (nextRand() - 0.5) * 0.70;
+      p.y = origin.y + (nextRand() - 0.5) * 0.55;
+      p.z = origin.z + (nextRand() - 0.5) * 0.70;
+      p.vx = -(3.6 + nextRand() * 3.8) * (isBig ? 1.2 : 1.0);
+      p.vy = (nextRand() - 0.42) * 1.9;
+      p.vz = (nextRand() - 0.5) * 2.4;
       p.age = 0;
-      p.life = (isBig ? 1.45 : 1.15) + nextRand() * 0.55;
-      p.r0 = (isBig ? 0.28 : 0.20) + nextRand() * 0.12;
-      p.r1 = (isBig ? 1.42 : 0.96) + nextRand() * 0.38;
+      p.life = (isBig ? 1.65 : 1.30) + nextRand() * 0.65;
+      p.r0 = (isBig ? 0.42 : 0.30) + nextRand() * 0.18;
+      p.r1 = (isBig ? 2.15 : 1.48) + nextRand() * 0.55;
       p.rot = nextRand() * Math.PI * 2;
     }
   }
@@ -1691,8 +1801,13 @@ export function createMarineLife(root) {
     Object.keys(rigs).forEach((k) => {
       rigs[k].group.visible = k === currentSpecies;
     });
-    // Reset ink puffs when switching to Sea Bass
+    // Reset steering & ink puffs cleanly when switching to Sea Bass
     if (currentSpecies === 'bass') {
+      bassYaw = Math.PI - 0.45;
+      steerSign = 1;
+      prevBassPulling = false;
+      bassSteerTimer = 0.0;
+      bassFlankSide = -1;
       for (let i = 0; i < INK_COUNT; i++) {
         inkPuffs[i].active = false;
         dummy.position.set(0, -999, 0);
@@ -1705,14 +1820,24 @@ export function createMarineLife(root) {
   }
 
   function update(params) {
-    const p = params || {};
+    const p = params || EMPTY_PARAMS;
     const dt = clamp(Number.isFinite(p.dt) ? p.dt : 1 / 60, 0, 0.08);
     const elapsed = Number.isFinite(p.elapsed) ? p.elapsed : animTime + dt;
     const pullKgf = Math.max(0, Number.isFinite(p.pullKgf) ? p.pullKgf : 0);
     const dragLimitKgf = Math.max(0, Number.isFinite(p.dragLimitKgf) ? p.dragLimitKgf : 1);
     const slipSpeedMs = Math.max(0, Number.isFinite(p.slipSpeedMs) ? p.slipSpeedMs : 0);
-    const netOutM = Number.isFinite(p.netOutM) ? p.netOutM : 0;
+    const reeling = !!p.reeling;
     const running = !!p.running;
+
+    // Monotonic true distance from reel (fish ONLY returns when user reels it in!)
+    const rawDist = Number.isFinite(p.fishDistM)
+      ? p.fishDistM
+      : Number.isFinite(p.startDistM)
+        ? p.startDistM + (Number.isFinite(p.netOutM) ? p.netOutM : 0)
+        : Number.isFinite(p.netOutM)
+          ? 15 + p.netOutM
+          : 15;
+    const dist = Math.max(0.5, rawDist);
 
     animTime += dt;
 
@@ -1721,99 +1846,155 @@ export function createMarineLife(root) {
     const rawSlip = clamp(slipSpeedMs / 1.6, 0, 1.5);
     const dragStress = dragLimitKgf > 0.05 ? clamp(pullKgf / dragLimitKgf, 0, 1.4) : 0;
 
-    const blend = 1 - Math.exp(-dt * 6.5);
+    const snap = !hasInitialPose || !!p.snap;
+    const blend = snap ? 1.0 : 1 - Math.exp(-dt * 6.5);
     smoothPull = lerp(smoothPull, rawPull, blend);
     smoothSlip = lerp(smoothSlip, rawSlip, blend);
 
     // Excitement flash for squid chromatophores (spikes sharply on surges, decays smoothly)
     const targetFlash = clamp(rawPull * 0.85 + rawSlip * 0.55 + (dragStress > 0.9 ? 0.25 : 0), 0, 1.3);
-    const flashBlend = 1 - Math.exp(-dt * (targetFlash > flashLevel ? 11.0 : 3.2));
+    const flashBlend = snap ? 1.0 : 1 - Math.exp(-dt * (targetFlash > flashLevel ? 11.0 : 3.2));
     flashLevel = lerp(flashLevel, targetFlash, flashBlend);
 
-    // --- 1. Creature position & fight choreography in root local space
-    // Keep surge compact so both reel and surging creature remain framed cleanly at all viewports.
-    const baseX = currentSpecies === 'bigsquid' ? 15.6 : currentSpecies === 'bass' ? 15.2 : 14.8;
-    const outTerm =
-      netOutM >= 0
-        ? 4.4 * Math.tanh(netOutM / 4.5)
-        : 1.2 * Math.tanh(netOutM / 2.2);
-    const pullSurge = smoothPull * 2.0 + smoothSlip * 0.85;
-    const targetX = clamp(baseX + outTerm + pullSurge, 13.5, 22.0);
+    // --- 1. Sea Bass dynamic steering state machine (head whips AWAY on medium/high pulls)
+    let bassYawVel = 0.0;
+    if (currentSpecies === 'bass') {
+      const isBassPulling = smoothPull >= 0.25;
+      if (isBassPulling) {
+        bassSteerTimer += dt;
+        // On long continuous pulls, periodically flip darting side across the current
+        if (bassSteerTimer > 3.6) {
+          steerSign = -steerSign;
+          bassSteerTimer = 0.0;
+        }
+      } else if (prevBassPulling) {
+        // Flip steerSign cleanly between runs so consecutive surges dart both left and right
+        steerSign = -steerSign;
+        bassSteerTimer = 0.0;
+      }
+      prevBassPulling = isBassPulling;
+
+      let targetYaw;
+      if (isBassPulling) {
+        // Medium-to-high pull: head whips into the OPPOSITE direction (~15°–55° away from +X)
+        const awayAngle = 0.25 + (1 - clamp(smoothPull, 0, 1)) * 0.85;
+        targetYaw = steerSign * awayAngle;
+      } else {
+        // Low pull & reeling (or tired between bursts): head pulled back toward the reel (-X)
+        const restOffset = reeling ? 0.34 : 0.45;
+        targetYaw = steerSign > 0 ? Math.PI - restOffset : -Math.PI + restOffset;
+      }
+
+      let yawDiff = wrapAngle(targetYaw - bassYaw);
+      // Swing head-first across ±PI when returning toward reel or reversing from head-on (never tail-first across 0)
+      if (!isBassPulling && bassYaw * targetYaw < 0 && Math.cos(bassYaw) > -0.15) {
+        yawDiff = targetYaw + (bassYaw >= 0 ? Math.PI * 2 : -Math.PI * 2) - bassYaw;
+      } else if (isBassPulling && bassYaw * targetYaw < 0 && Math.cos(bassYaw) < -0.2) {
+        const viaPi = targetYaw + (bassYaw >= 0 ? Math.PI * 2 : -Math.PI * 2) - bassYaw;
+        if (Math.abs(viaPi) < Math.PI * 1.35) yawDiff = viaPi;
+      }
+
+      const yawRate = isBassPulling ? 4.8 : reeling ? 5.2 : 4.2;
+      const yawBlend = snap ? 1.0 : 1 - Math.exp(-dt * yawRate);
+      const yawStep = yawDiff * yawBlend;
+      bassYaw = wrapAngle(bassYaw + yawStep);
+      bassYawVel = dt > 1e-4 ? yawStep / dt : 0.0;
+
+      const sinYaw = Math.sin(bassYaw);
+      if (Math.abs(sinYaw) > 0.02) {
+        bassFlankSide = sinYaw > 0 ? -1 : 1;
+      } else {
+        bassFlankSide = -steerSign;
+      }
+    }
+
+    // --- 2. Creature position & fight choreography in root local space
+    // Monotonic mapping from fishDistM (5m -> ~87, 15m -> ~109, 30m -> ~133.5, 50m -> ~160.5)
+    // plus ONLY a subtle lunge surge so line paid out genuinely keeps the fish farther away!
+    const distX = 76 + 2.2 * Math.min(dist, 20) + 1.35 * Math.max(0, Math.min(dist - 20, 60));
+    const targetX = distX + smoothPull * 1.6;
 
     const activeEnergy = running ? Math.max(0.22, smoothPull) : smoothPull * 0.8;
+    const nearSurface = clamp((8 - dist) / 7.5, 0, 1);
+    const surfaceLiftY = nearSurface * 3.4;
+
     let targetY;
     let targetZ;
 
     if (currentSpecies === 'bass') {
-      // Energetic S-curve darting runs + occasional surface surges
-      const runFreq = 1.6 + smoothPull * 2.2;
-      targetZ = Math.sin(elapsed * runFreq) * (0.42 + activeEnergy * 1.45);
+      const runFreq = 1.45 + smoothPull * 1.9;
+      // Lateral dart follows where the bass's nose is steering (-sin(bassYaw) in Z)
+      const steerDriftZ = -Math.sin(bassYaw) * (1.2 + smoothPull * 4.8 + smoothSlip * 2.2);
+      const weaveZ = Math.sin(elapsed * runFreq) * (0.65 + activeEnergy * 1.55);
+      targetZ = clamp(steerDriftZ + weaveZ, -12.0, 12.0);
       targetY =
-        -1.85 +
-        Math.sin(elapsed * (runFreq * 0.72) + 0.9) * (0.26 + activeEnergy * 0.82) -
-        smoothSlip * 0.45;
-      targetY = clamp(targetY, -3.7, -0.55);
+        -20.4 +
+        surfaceLiftY +
+        Math.sin(elapsed * (runFreq * 0.72) + 0.9) * (0.45 + activeEnergy * 1.15) -
+        smoothPull * 3.0 -
+        smoothSlip * 1.2;
+      targetY = clamp(targetY, -26.0, -17.0);
     } else {
-      // Rhythmic jet-propulsion pulses diving deeper during heavy bursts
-      const jetFreq = currentSpecies === 'bigsquid' ? 1.35 : 1.75;
-      targetZ = Math.sin(elapsed * jetFreq + 0.4) * (0.32 + activeEnergy * 1.2);
+      // Squid & Big Squid jet-propulsion pulses diving deeper during heavy bursts
+      const jetFreq = currentSpecies === 'bigsquid' ? 1.30 : 1.70;
+      targetZ = clamp(Math.sin(elapsed * jetFreq + 0.4) * (0.65 + activeEnergy * 2.4), -9.0, 9.0);
       targetY =
-        -1.78 +
-        Math.sin(elapsed * 2.1) * (0.24 + activeEnergy * 0.4) -
-        smoothPull * 0.95 -
-        smoothSlip * 0.4;
-      targetY = clamp(targetY, -3.8, -0.75);
+        -20.0 +
+        surfaceLiftY +
+        Math.sin(elapsed * 2.0) * (0.42 + activeEnergy * 0.75) -
+        smoothPull * 3.4 -
+        smoothSlip * 1.3;
+      targetY = clamp(targetY, -26.0, -16.5);
     }
 
-    const posBlend = 1 - Math.exp(-dt * 5.2);
+    const posBlend = snap ? 1.0 : 1 - Math.exp(-dt * 5.2);
     smoothX = lerp(smoothX, targetX, posBlend);
     smoothY = lerp(smoothY, targetY, posBlend);
     smoothZ = lerp(smoothZ, targetZ, posBlend);
 
     creaturePivot.position.set(smoothX, smoothY, smoothZ);
 
-    // Creature attitude (yaw / pitch / roll)
+    // Creature attitude (yaw / pitch / roll using YZX order for clean full-360 yaw + body pitch/roll)
     if (currentSpecies === 'bass') {
-      // Angle the Sea Bass fighting against the line (jaw + minnow facing left-front toward reel,
-      // sleek silver flank and thrashing forked tail sweeping right) so braid never crosses its body!
-      const sideBias = Math.cos(elapsed * (1.6 + smoothPull * 2.2));
-      const fightAngle = Math.PI - 0.42 + sideBias * (0.22 + smoothPull * 0.20);
-      const headShake = Math.sin(elapsed * (11.0 + smoothPull * 16.0)) * (0.04 + smoothPull * 0.14);
-      creaturePivot.rotation.y = fightAngle + headShake;
-      creaturePivot.rotation.z = clamp((targetY - smoothY) * 0.22 + smoothPull * 0.10, -0.32, 0.35);
-      creaturePivot.rotation.x = clamp(-sideBias * (0.14 + smoothPull * 0.24), -0.42, 0.42);
+      const headShake = Math.sin(elapsed * (11.0 + smoothPull * 16.0)) * (0.035 + smoothPull * 0.11);
+      creaturePivot.rotation.y = bassYaw + headShake;
+      creaturePivot.rotation.z = clamp((targetY - smoothY) * 0.12 - smoothPull * 0.14, -0.34, 0.30);
+      creaturePivot.rotation.x = clamp(bassYawVel * 0.16 + Math.sin(elapsed * 2.2) * 0.08, -0.42, 0.42);
     } else {
       // Squid jets mantle-first toward +X, pitching down slightly on heavy jets and banking into weaves
       const dzVel = targetZ - smoothZ;
       const dyVel = targetY - smoothY;
-      creaturePivot.rotation.y = clamp(-dzVel * 0.24, -0.42, 0.42);
-      creaturePivot.rotation.z = clamp(dyVel * 0.22 - smoothPull * 0.16, -0.40, 0.28);
-      creaturePivot.rotation.x = clamp(dzVel * 0.28 + Math.sin(elapsed * 2.4) * 0.08, -0.45, 0.45);
+      creaturePivot.rotation.y = clamp(-dzVel * 0.16, -0.42, 0.42);
+      creaturePivot.rotation.z = clamp(dyVel * 0.16 - smoothPull * 0.16, -0.40, 0.28);
+      creaturePivot.rotation.x = clamp(dzVel * 0.22 + Math.sin(elapsed * 2.4) * 0.08, -0.45, 0.45);
     }
 
-    // --- 2. Update active creature articulation
+    // --- 3. Update active creature articulation
     const activeRig = rigs[currentSpecies];
     if (currentSpecies === 'bass') {
-      activeRig.update(animTime, smoothPull, smoothSlip);
+      activeRig.update(animTime, smoothPull, smoothSlip, bassYaw, bassFlankSide);
     } else {
       activeRig.update(animTime, smoothPull, smoothSlip, flashLevel);
     }
 
-    // Keep aqua top light softly tracking creature X
+    // Keep caustics, sunbeams, and aqua lights tracking creature X across 5m..80m distances
+    const targetStageX = clamp(smoothX, 78.0, 205.0);
+    stageFocusX = lerp(stageFocusX, targetStageX, posBlend);
     aquaTopLight.position.x = lerp(aquaTopLight.position.x, smoothX, posBlend);
     aquaBounceLight.position.x = lerp(aquaBounceLight.position.x, smoothX, posBlend);
+    causticDisc.position.x = stageFocusX;
 
-    // --- 3. Undulating water surface & swaying light shafts
+    // --- 4. Undulating water surface & swaying light shafts
     const wPos = waterGeo.attributes.position;
-    const waveBoost = 1.0 + smoothPull * 0.75 + smoothSlip * 0.55;
+    const waveBoost = 1.0 + smoothPull * 0.65 + smoothSlip * 0.45;
     for (let i = 0; i < wPos.count; i++) {
       const i3 = i * 3;
       const bx = waterBasePos[i3];
       const bz = waterBasePos[i3 + 2];
       const h =
-        (Math.sin(bx * 0.55 - elapsed * 2.4 + bz * 0.22) * 0.11 +
-          Math.cos(bz * 0.65 + elapsed * 1.9 - bx * 0.28) * 0.08 +
-          Math.sin((bx + bz) * 0.9 - elapsed * 3.6) * 0.04) *
+        (Math.sin(bx * 0.16 - elapsed * 2.2 + bz * 0.11) * 0.34 +
+          Math.cos(bz * 0.20 + elapsed * 1.75 - bx * 0.10) * 0.24 +
+          Math.sin((bx + bz) * 0.28 - elapsed * 3.2) * 0.12) *
         waveBoost;
       wPos.setY(i, h);
     }
@@ -1821,28 +2002,30 @@ export function createMarineLife(root) {
     waterGeo.computeVertexNormals();
 
     causticDisc.rotation.y = Math.sin(elapsed * 0.35) * 0.08;
-    causticMat.opacity = 0.52 + Math.sin(elapsed * 1.8) * 0.10 + smoothPull * 0.10;
+    causticMat.opacity = 0.58 + Math.sin(elapsed * 1.8) * 0.10 + smoothPull * 0.10;
 
     for (let i = 0; i < beams.length; i++) {
       const b = beams[i];
-      b.mesh.rotation.z = b.cfg.rz + Math.sin(elapsed * 0.9 + b.cfg.phase) * 0.05;
-      b.mesh.position.x = b.cfg.x + Math.sin(elapsed * 0.6 + b.cfg.phase) * 0.35;
+      b.mesh.rotation.z = b.cfg.rz + Math.sin(elapsed * 0.85 + b.cfg.phase) * 0.05;
+      b.mesh.position.x = stageFocusX + b.cfg.ox + Math.sin(elapsed * 0.55 + b.cfg.phase) * 1.1;
     }
 
-    // --- 4. Rising bubbles from surging creature
+    // --- 5. Rising bubbles from surging creature (popping cleanly at WATER_Y = -13.5)
     localToStage(activeRig.siphonMarker, tmpEmitPos);
-    const bubbleRate = 4.5 + smoothPull * 16.0 + smoothSlip * 14.0;
+    const bubbleRate = 5.0 + smoothPull * 16.0 + smoothSlip * 14.0;
     bubbleTimer += dt * bubbleRate;
     while (bubbleTimer >= 1.0) {
       bubbleTimer -= 1.0;
       spawnBubble(tmpEmitPos, smoothPull + smoothSlip * 0.6);
     }
 
+    const bubblePopY = WATER_Y - 0.12;
+    const bubbleFadeY = WATER_Y - 1.15;
     for (let i = 0; i < BUBBLE_COUNT; i++) {
       const b = bubbles[i];
       if (!b.active) continue;
       b.age += dt;
-      if (b.age >= b.life || b.y >= 1.38) {
+      if (b.age >= b.life || b.y >= bubblePopY) {
         b.active = false;
         dummy.position.set(0, -999, 0);
         dummy.scale.setScalar(0.0001);
@@ -1850,15 +2033,15 @@ export function createMarineLife(root) {
         bubbleMesh.setMatrixAt(i, dummy.matrix);
         continue;
       }
-      b.vx *= Math.exp(-dt * 2.4);
-      b.vz *= Math.exp(-dt * 2.0);
-      b.x += b.vx * dt + Math.sin(elapsed * 5.2 + b.phase) * 0.18 * dt;
+      b.vx *= Math.exp(-dt * 2.2);
+      b.vz *= Math.exp(-dt * 1.9);
+      b.x += b.vx * dt + Math.sin(elapsed * 4.8 + b.phase) * 0.28 * dt;
       b.y += b.vy * dt;
-      b.z += b.vz * dt + Math.cos(elapsed * 4.4 + b.phase) * 0.18 * dt;
+      b.z += b.vz * dt + Math.cos(elapsed * 4.1 + b.phase) * 0.28 * dt;
 
       const u = b.age / b.life;
-      const popFade = b.y > 1.12 ? clamp((1.38 - b.y) / 0.26, 0, 1) : 1.0;
-      const sc = b.r * Math.min(1, u * 5.0) * (1 - u * 0.25) * popFade;
+      const popFade = b.y > bubbleFadeY ? clamp((bubblePopY - b.y) / (bubblePopY - bubbleFadeY), 0, 1) : 1.0;
+      const sc = b.r * Math.min(1, u * 5.0) * (1 - u * 0.22) * popFade;
       dummy.position.set(b.x, b.y, b.z);
       dummy.rotation.set(0, 0, 0);
       dummy.scale.setScalar(Math.max(0.001, sc));
@@ -1867,7 +2050,7 @@ export function createMarineLife(root) {
     }
     bubbleMesh.instanceMatrix.needsUpdate = true;
 
-    // --- 5. Squid ink-puff bursts on high-pull drag slip
+    // --- 6. Squid ink-puff bursts on high-pull drag slip (capped below WATER_Y = -13.5)
     inkCooldown = Math.max(0, inkCooldown - dt);
     if (currentSpecies !== 'bass' && slipSpeedMs > 0.35 && inkCooldown <= 0) {
       const isBig = currentSpecies === 'bigsquid';
@@ -1876,34 +2059,34 @@ export function createMarineLife(root) {
     }
 
     let inkDirty = false;
+    const inkMaxY = WATER_Y - 0.45;
     for (let i = 0; i < INK_COUNT; i++) {
-      const p = inkPuffs[i];
-      if (!p.active) continue;
+      const pf = inkPuffs[i];
+      if (!pf.active) continue;
       inkDirty = true;
-      p.age += dt;
-      if (p.age >= p.life) {
-        p.active = false;
+      pf.age += dt;
+      if (pf.age >= pf.life) {
+        pf.active = false;
         dummy.position.set(0, -999, 0);
         dummy.scale.setScalar(0.0001);
         dummy.updateMatrix();
         inkMesh.setMatrixAt(i, dummy.matrix);
         continue;
       }
-      const drag = Math.exp(-dt * 2.6);
-      p.vx *= drag;
-      p.vy = p.vy * drag + 0.18 * dt; // gently rises as it dissipates
-      p.vz *= drag;
-      p.x += p.vx * dt;
-      p.y = Math.min(1.25, p.y + p.vy * dt);
-      p.z += p.vz * dt;
+      const drag = Math.exp(-dt * 2.5);
+      pf.vx *= drag;
+      pf.vy = pf.vy * drag + 0.28 * dt;
+      pf.vz *= drag;
+      pf.x += pf.vx * dt;
+      pf.y = Math.min(inkMaxY, pf.y + pf.vy * dt);
+      pf.z += pf.vz * dt;
 
-      const u = p.age / p.life;
-      // Billows rapidly outward, then dissolves smoothly near end of life
-      const grow = lerp(p.r0, p.r1, 1 - Math.pow(1 - u, 2.2));
+      const u = pf.age / pf.life;
+      const grow = lerp(pf.r0, pf.r1, 1 - Math.pow(1 - u, 2.2));
       const fade = u < 0.65 ? 1.0 : clamp((1.0 - u) / 0.35, 0, 1);
       const sc = Math.max(0.001, grow * fade);
-      dummy.position.set(p.x, p.y, p.z);
-      dummy.rotation.set(p.rot + u * 0.8, p.rot * 0.7, 0);
+      dummy.position.set(pf.x, pf.y, pf.z);
+      dummy.rotation.set(pf.rot + u * 0.8, pf.rot * 0.7, 0);
       dummy.scale.set(sc * 1.15, sc * 0.88, sc * 1.05);
       dummy.updateMatrix();
       inkMesh.setMatrixAt(i, dummy.matrix);
@@ -1920,6 +2103,8 @@ export function createMarineLife(root) {
       inkMesh.instanceMatrix.needsUpdate = true;
       if (inkMesh.instanceColor) inkMesh.instanceColor.needsUpdate = true;
     }
+
+    hasInitialPose = true;
   }
 
   function getAttachPoint(outVec3) {
@@ -1927,45 +2112,96 @@ export function createMarineLife(root) {
     return localToStage(rigs[currentSpecies].attachMarker, out);
   }
 
-  function getCameraFraming(mode) {
+  function getLineWaypoints() {
+    const rig = rigs[currentSpecies];
+    localToStage(rig.attachMarker, tmpAttachPos);
+    if (currentSpecies === 'bass' && Math.cos(bassYaw) > -0.15) {
+      localToStage(rig.flankGuideMarker, tmpFlankPos);
+      return waypoints2;
+    }
+    return waypoints1;
+  }
+
+  function getCreaturePosition(outVec3) {
+    const out = outVec3 || new T.Vector3();
+    return out.copy(creaturePivot.position);
+  }
+
+  function getCameraFraming(mode, rodTipPos) {
     // Convert creature local coordinates to world space (root.scale.z = -1)
     const cx = smoothX;
     const cy = smoothY;
     const worldCz = -smoothZ;
 
     if (mode === 'fish') {
-      // Exciting 3/4 close-up tracking both creature head/body and lure cleanly
+      // Close-up on the active Squid / Big Squid / Sea Bass & lure
       localToStage(rigs[currentSpecies].attachMarker, tmpAttachPos);
-      const focusX = lerp(tmpAttachPos.x, cx + (currentSpecies === 'bass' ? 0.5 : 1.4), 0.55);
-      const focusY = lerp(tmpAttachPos.y, cy, 0.6);
-      const focusWorldZ = -lerp(tmpAttachPos.z, smoothZ, 0.6);
-      const span = currentSpecies === 'bigsquid' ? 6.8 : currentSpecies === 'bass' ? 5.8 : 4.8;
+      const focusX =
+        currentSpecies === 'bass'
+          ? lerp(tmpAttachPos.x, cx, 0.65)
+          : lerp(tmpAttachPos.x, cx + (currentSpecies === 'bigsquid' ? 2.4 : 1.6), 0.58);
+      const focusY = lerp(tmpAttachPos.y, cy, 0.65);
+      const focusWorldZ = -lerp(tmpAttachPos.z, smoothZ, 0.65);
+      const span = currentSpecies === 'bigsquid' ? 12.8 : currentSpecies === 'bass' ? 10.6 : 9.0;
+      const r = currentSpecies === 'bigsquid' ? 36 : currentSpecies === 'bass' ? 31 : 26;
       return {
         target: [focusX, focusY, focusWorldZ],
         span,
-        r: currentSpecies === 'bigsquid' ? 24 : currentSpecies === 'bass' ? 21 : 18,
-        theta: 0.42,
+        r,
+        theta: 0.38,
         phi: 1.38,
       };
     }
 
-    // 'fight': wide cinematic 3/4 view framing BOTH the full reel on the left
-    // and the surging squid/fish + ink puffs on the right!
-    const rightSpan = cx + (currentSpecies === 'bigsquid' ? 7.6 : 5.4);
-    const leftSpan = -5.2;
-    const midX = (leftSpan + rightSpan) * 0.5;
-    const halfSpan = (rightSpan - leftSpan) * 0.5;
+    if (mode === 'rod') {
+      // Dramatic 3/4 view highlighting the reel + entire flexing Emeraldas ML carbon blank & guides
+      const rodTargetY =
+        rodTipPos && Number.isFinite(rodTipPos.y)
+          ? clamp((rodTipPos.y - 4.0) * 0.14, -4.5, 0.5)
+          : 0.0;
+      return {
+        target: [36, rodTargetY, 0],
+        span: 46,
+        r: 105,
+        theta: 0.28,
+        phi: 1.42,
+      };
+    }
+
+    // 'fight': wide cinematic view framing reel (x=0, y=0), full bending Emeraldas ML rod
+    // (x=-12..82), AND the hooked fish at smoothX beneath the water surface!
+    const leftX = -14.0;
+    const rightMargin = currentSpecies === 'bigsquid' ? 18.0 : 15.0;
+    const rightX = Math.max(92.0, cx + rightMargin);
+    const midX = (leftX + rightX) * 0.5;
+    const halfX = (rightX - leftX) * 0.5;
+
+    const tipY = rodTipPos && Number.isFinite(rodTipPos.y) ? rodTipPos.y : 8.95;
+    const topY = Math.max(9.5, tipY + 2.5);
+    const botY = Math.min(cy - 4.5, tipY - 3.5);
+    const midY = (topY + botY) * 0.5;
+
     return {
-      target: [midX, 0.1, worldCz * 0.3],
-      span: halfSpan * 0.96,
-      r: clamp(halfSpan * 2.85, 44, 66),
-      theta: 0.22,
-      phi: 1.35,
+      target: [midX, midY, worldCz * 0.25],
+      span: halfX * 0.84,
+      r: clamp(halfX * 2.75, 130, 320),
+      theta: 0.20,
+      phi: 1.38,
     };
   }
 
-  // Run one initial zero-dt pose pass so attach point is valid immediately
-  update({ dt: 0, elapsed: 0, pullKgf: 0, dragLimitKgf: 1, slipSpeedMs: 0, netOutM: 0, running: false });
+  // Run one initial zero-dt pose pass so attach point & waypoints are valid immediately
+  update({
+    dt: 0,
+    elapsed: 0,
+    pullKgf: 0,
+    dragLimitKgf: 1,
+    slipSpeedMs: 0,
+    fishDistM: 15,
+    startDistM: 15,
+    reeling: false,
+    running: false,
+  });
 
   return {
     group: stageGroup,
@@ -1973,6 +2209,8 @@ export function createMarineLife(root) {
     setSpecies,
     update,
     getAttachPoint,
+    getLineWaypoints,
+    getCreaturePosition,
     getCameraFraming,
   };
 }
