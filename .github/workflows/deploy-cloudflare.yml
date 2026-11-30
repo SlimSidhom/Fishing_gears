@@ -1,0 +1,89 @@
+name: Deploy to Cloudflare
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-cloudflare-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CF_SEND_TELEMETRY: "false"
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Run tests
+        run: npm test
+
+      - name: Stage static assets
+        run: npm run build
+
+      - name: Install Cloudflare CLI (cf)
+        run: npm install --no-save --no-audit --no-fund cf
+
+      - name: Validate Cloudflare deployment (dry run)
+        run: |
+          npx cf deploy ./dist --message "Dry run ${GITHUB_SHA::7}" --dry-run
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const dir = ".cloudflare/output/v1/workers/default";
+            const files = fs.readdirSync(dir);
+            console.log("Build Output files:", files);
+            const configFile = files.find((f) => f.endsWith(".json"));
+            if (!configFile) throw new Error("No JSON config found in " + dir);
+            const workerCfg = JSON.parse(fs.readFileSync(path.join(dir, configFile), "utf8"));
+            console.log("Worker Build Output:", JSON.stringify(workerCfg, null, 2));
+            if (workerCfg.name !== "emeraldas-air") {
+              throw new Error("Expected worker name emeraldas-air, got " + JSON.stringify(workerCfg.name));
+            }
+          '
+
+      - name: Deploy to Cloudflare Workers
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN secret is not set yet — dry run passed, live deploy skipped."
+            {
+              echo "### Cloudflare auto-deploy almost ready"
+              echo ""
+              echo "Dry-run validation passed for \`emeraldas-air\`, but \`CLOUDFLARE_API_TOKEN\` is not configured in repository secrets yet."
+              echo ""
+              echo "1. Create a scoped API token (**Edit Cloudflare Workers** template): https://dash.cloudflare.com/profile/api-tokens"
+              echo "2. Add it as \`CLOUDFLARE_API_TOKEN\` in **Settings -> Secrets and variables -> Actions**."
+              echo "3. Re-run this workflow (or push to \`main\`) to deploy automatically to https://emeraldas-air.slimsidhom.workers.dev/."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::CLOUDFLARE_ACCOUNT_ID secret is missing."
+            exit 1
+          fi
+
+          npx cf deploy ./dist --message "Deploy ${GITHUB_SHA::7} from ${GITHUB_REF_NAME}"
+
+          {
+            echo "### Deployed to Cloudflare Workers"
+            echo ""
+            echo "- **Worker:** \`emeraldas-air\`"
+            echo "- **Commit:** \`${GITHUB_SHA::7}\`"
+            echo "- **Live URL:** https://emeraldas-air.slimsidhom.workers.dev/"
+          } >> "$GITHUB_STEP_SUMMARY"
