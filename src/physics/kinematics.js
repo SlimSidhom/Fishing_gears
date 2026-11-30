@@ -50,6 +50,27 @@ export function stepLineInventory(currentM, cap, retrieveM, payoutM) {
   return { nextM, retrieved, paid, gain };
 }
 
+// Fish distance from reel ONLY decreases when the user reels in (retrievedM > 0),
+// and increases whenever line pays out off the spool (paidM > 0).
+export function stepFightDistance(currentDistM, paidM, retrievedM) {
+  const cur = Math.max(0, Number.isFinite(currentDistM) ? currentDistM : 0);
+  const paid = Math.max(0, Number.isFinite(paidM) ? paidM : 0);
+  const retrieved = Math.max(0, Number.isFinite(retrievedM) ? retrievedM : 0);
+  return Math.max(0, cur + paid - retrieved);
+}
+
+// Constant rod-proportional world scale (~24 scene units per metre of braid, matching the
+// 74-unit / 2.51 m Emeraldas AIR 83ML blank) so every metre paid out or reeled in moves
+// the hooked fish the exact corresponding distance away from or toward the rod.
+export const FIGHT_UNITS_PER_M = 24;
+export const FIGHT_BOATSIDE_X = 84;
+export const FIGHT_BOATSIDE_M = 0.5;
+
+export function fightDistanceToX(fishDistM) {
+  const dist = Math.max(FIGHT_BOATSIDE_M, Number.isFinite(fishDistM) ? fishDistM : 10);
+  return FIGHT_BOATSIDE_X + (dist - FIGHT_BOATSIDE_M) * FIGHT_UNITS_PER_M;
+}
+
 function lerp(a, b, t) {
   return a + (b - a) * t;
 }

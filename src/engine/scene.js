@@ -1,4 +1,5 @@
 import * as T from '../../vendor/three.module.min.js';
+import { createI18n, getInitialLang } from '../ui/i18n.js';
 
 export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
   let renderer;
@@ -7,22 +8,22 @@ export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
   } catch (err) {
     const f = document.createElement('p');
     f.className = 'fail';
-    f.textContent = 'This browser could not start WebGL, so the 3D model cannot be shown.';
+    f.textContent = createI18n(getInitialLang()).t('webglFail');
     app.appendChild(f);
     return null;
   }
 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMappingExposure = 1.04;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.localClippingEnabled = true;
 
   const scene = new T.Scene();
-  const camera = new T.PerspectiveCamera(30, 1, 0.1, 800);
+  const camera = new T.PerspectiveCamera(30, 1, 0.1, 16000);
 
-  // Photo-studio environment (soft boxes on a graded backdrop), generated in code.
+  // Studio photography environment (crisp specular light strips, negative fill, subtle emerald-cool bounce & warm rim)
   (function buildEnvironment() {
     const env = new T.Scene();
     const c = document.createElement('canvas');
@@ -30,40 +31,49 @@ export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
     c.height = 256;
     const g = c.getContext('2d');
     const grad = g.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(0.3, '#d5d9de');
-    grad.addColorStop(0.5, '#8d939b');
-    grad.addColorStop(0.62, '#4a4f57');
-    grad.addColorStop(1, '#17191d');
+    grad.addColorStop(0.0, '#ffffff');
+    grad.addColorStop(0.22, '#dce2e8');
+    grad.addColorStop(0.45, '#86909a');
+    grad.addColorStop(0.56, '#394048');
+    grad.addColorStop(0.74, '#1a2026');
+    grad.addColorStop(1.0, '#0c1014');
     g.fillStyle = grad;
     g.fillRect(0, 0, 4, 256);
     const tex = new T.CanvasTexture(c);
     tex.colorSpace = T.SRGBColorSpace;
     env.add(new T.Mesh(new T.SphereGeometry(80, 48, 24), new T.MeshBasicMaterial({ map: tex, side: T.BackSide })));
 
-    function box(w, h, x, y, z, k) {
+    function strip(w, h, x, y, z, r, gCol, b) {
       const m = new T.Mesh(
         new T.PlaneGeometry(w, h),
-        new T.MeshBasicMaterial({ color: new T.Color(k, k, k), side: T.DoubleSide })
+        new T.MeshBasicMaterial({ color: new T.Color(r, gCol === undefined ? r : gCol, b === undefined ? r : b), side: T.DoubleSide })
       );
       m.position.set(x, y, z);
       m.lookAt(0, 0, 0);
       env.add(m);
     }
-    box(46, 22, 0, 44, -10, 5);      // overhead soft box
-    box(18, 44, 44, 10, -26, 3.6);   // front-left strip
-    box(16, 40, -46, 6, -22, 2.6);   // rear strip
-    box(70, 36, 0, 8, -56, 1.5);     // broad fill from viewer's side
-    box(36, 10, 0, 0, 52, 2.2);      // rim light from behind
-    box(24, 24, 8, -40, -20, 0.7);   // floor bounce
+
+    // Crisp studio softboxes & specular strips (gives clean linear highlights on gunmetal, chrome & anodized teal)
+    strip(50, 18, 0, 46, -12, 6.2, 6.3, 6.5);          // bright overhead key softbox
+    strip(10, 48, 44, 14, -24, 5.2, 5.3, 5.5);         // sharp front-left specular strip (spool & bail gleam)
+    strip(12, 42, -46, 10, -20, 3.6, 3.7, 3.9);        // rear body & guard specular strip
+    strip(68, 26, 4, 10, -56, 2.35, 2.42, 2.52);        // broad bright studio viewer fill (keeps satin silver bright)
+    strip(42, 10, -4, 12, 52, 3.2, 3.05, 2.75);        // warm-white back rim separation
+    strip(28, 12, 30, -24, -28, 0.55, 1.35, 1.25);     // subtle emerald-cool bounce light
+    strip(26, 20, -18, -38, 16, 0.72, 0.78, 0.85);     // soft neutral floor bounce
+    // Gentle side tonal cards (soft studio contrast without turning silver/chrome dark)
+    strip(16, 40, 28, 2, -46, 0.72, 0.76, 0.82);
+    strip(16, 40, -32, 4, 42, 0.65, 0.70, 0.76);
 
     const pm = new T.PMREMGenerator(renderer);
-    scene.environment = pm.fromScene(env, 0.04).texture;
+    scene.environment = pm.fromScene(env, 0.032).texture;
     pm.dispose();
   })();
 
-  scene.add(new T.HemisphereLight(0xffffff, 0x3c4046, 0.45));
-  const key = new T.DirectionalLight(0xffffff, 1.5);
+  const hemi = new T.HemisphereLight(0xf6f9fc, 0x384048, 0.48);
+  scene.add(hemi);
+
+  const key = new T.DirectionalLight(0xffffff, 1.55);
   key.position.set(10, 26, -22);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
@@ -72,6 +82,60 @@ export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
   key.shadow.radius = 5;
   scene.add(key);
   scene.add(key.target);
+
+  const fill = new T.DirectionalLight(0xd9eeec, 0.42);
+  fill.position.set(-18, 8, -24);
+  scene.add(fill);
+
+  const rim = new T.DirectionalLight(0xfff4e6, 0.65);
+  rim.position.set(-8, 14, 28);
+  scene.add(rim);
+
+  // Subtle soft radial studio contact shadow disc beneath the reel
+  const studioFloor = (function buildStudioFloor() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(128, 128, 8, 128, 128, 124);
+    grad.addColorStop(0.0, 'rgba(6, 12, 16, 0.58)');
+    grad.addColorStop(0.38, 'rgba(8, 14, 18, 0.30)');
+    grad.addColorStop(0.72, 'rgba(8, 14, 18, 0.08)');
+    grad.addColorStop(1.0, 'rgba(8, 14, 18, 0.0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 256, 256);
+    const tex = new T.CanvasTexture(c);
+    tex.colorSpace = T.SRGBColorSpace;
+    const mat = new T.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      side: T.DoubleSide,
+    });
+    const m = new T.Mesh(new T.PlaneGeometry(1, 1), mat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(0, -6.2, 0);
+    m.scale.set(22, 18, 1);
+    m.renderOrder = -1;
+    scene.add(m);
+    return m;
+  })();
+
+  function setStudioFloor(visible) {
+    studioFloor.visible = !!visible;
+  }
+
+  function setTheme(theme) {
+    const isLight = theme === 'light';
+    renderer.toneMappingExposure = isLight ? 1.0 : 1.06;
+    hemi.intensity = isLight ? 0.52 : 0.42;
+    hemi.groundColor.setHex(isLight ? 0x626c76 : 0x242e34);
+    key.intensity = isLight ? 1.48 : 1.58;
+    fill.intensity = isLight ? 0.50 : 0.44;
+    rim.intensity = isLight ? 0.52 : 0.85;
+    studioFloor.material.opacity = isLight ? 0.34 : 0.52;
+  }
 
   function fitShadow(center, half) {
     const s = key.shadow.camera;
@@ -90,7 +154,7 @@ export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
   const goal = { target: new T.Vector3(), r: 30, theta: 2.84, phi: 1.44 };
   const home = { target: new T.Vector3(), r: 30, theta: 2.84, phi: 1.44 };
   const R_MIN = 1.2;
-  const R_MAX = 220;
+  const R_MAX = 5000;
   const view = { w: 1, h: 1, offX: 0, offY: 0, fx: 1, fy: 1 };
   const box = new T.Box3();
   const sph = new T.Sphere();
@@ -128,8 +192,12 @@ export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
     pickables.forEach((m) => { box.expandByObject(m); });
     box.getBoundingSphere(sph);
     home.target.copy(sph.center);
-    home.r = Math.min(R_MAX, fitRadius(sph.radius * 0.9));
+    home.target.y += 0.85;
+    home.r = Math.min(R_MAX, fitRadius(sph.radius * 1.02));
     fitShadow(sph.center, sph.radius * 1.05);
+    studioFloor.position.set(sph.center.x, box.min.y - 0.45, sph.center.z);
+    const span = Math.max(16, sph.radius * 2.25);
+    studioFloor.scale.set(span, span * 0.82, 1);
   }
 
   function goHome(pickables, instant) {
@@ -170,11 +238,11 @@ export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
     goal.target.z += (-dx * e[2] + dy * e[6]) * k;
   }
 
-  function zoom(factor, hitPoint) {
+  function zoom(factor, hitPoint, pullToHome = true) {
     const nr = Math.max(R_MIN, Math.min(R_MAX, goal.r * factor));
     const f = nr / goal.r;
     if (f < 1 && hitPoint) goal.target.lerp(hitPoint, 1 - f);
-    else if (f > 1) goal.target.lerp(home.target, Math.min(1, (f - 1) * 0.6));
+    else if (f > 1 && pullToHome) goal.target.lerp(home.target, Math.min(1, (f - 1) * 0.6));
     goal.r = nr;
   }
 
@@ -199,9 +267,10 @@ export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
     }
     view.fx = freeW / h;
     view.fy = freeH / h;
-    const sb = pr.height > h * 0.6 ? 18 : Math.round(ar.bottom - pr.top + 10);
+    const isDesktop = pr.height > h * 0.6;
+    const sb = isDesktop ? 18 : Math.round(ar.bottom - pr.top + 10);
     scaleEl.style.bottom = sb + 'px';
-    lineEl.style.bottom = (sb + 34) + 'px';
+    lineEl.style.bottom = (sb + (isDesktop ? 56 : 34)) + 'px';
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.setViewOffset(w, h, view.offX, view.offY, w, h);
@@ -247,5 +316,7 @@ export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
     zoom,
     resize,
     updateScale,
+    setStudioFloor,
+    setTheme,
   };
 }

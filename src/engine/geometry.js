@@ -1,6 +1,7 @@
 import * as T from '../../vendor/three.module.min.js';
+import { makeBrushedMetalTex, makeEvaFoamTex, makeMetalFlakeBump } from './textures.js';
 
-// Shared material templates sampled from product photography.
+// Shared material templates sampled from official 2025 Daiwa Emeraldas Air studio photography.
 // Each part clones at most one material per finish key during finalization,
 // avoiding per-mesh material bloat while still allowing independent per-part
 // highlighting, X-ray transparency, and cutaway clipping.
@@ -11,27 +12,59 @@ function metal(color, rough, extra, key) {
   return mat;
 }
 
-function matte(color, rough, key) {
-  const mat = new T.MeshPhysicalMaterial({ color, metalness: 0, roughness: rough, side: T.DoubleSide });
+function matte(color, rough, extra, key) {
+  const mat = new T.MeshPhysicalMaterial({ color, metalness: 0, roughness: rough, side: T.DoubleSide, ...extra });
   mat.userData.matKey = key;
   return mat;
 }
 
-const TEMPLATES = {
-  body:   metal(0xa9aeb5, 0.36, { metalness: 0.92 }, 'body'),
-  silver: metal(0xdcdfe2, 0.2, null, 'silver'),
-  dark:   metal(0x3a3f47, 0.38, { metalness: 0.85 }, 'dark'),
-  black:  metal(0x1c1e22, 0.42, { metalness: 0.7 }, 'black'),
-  rubber: matte(0x141517, 0.82, 'rubber'),
-  teal:   metal(0x13a6a6, 0.24, { metalness: 0.9, clearcoat: 0.6, clearcoatRoughness: 0.18 }, 'teal'),
-  steel:  metal(0x8d949b, 0.32, null, 'steel'),
-  brass:  metal(0xc0a058, 0.3, null, 'brass'),
-  bronze: metal(0xa9793f, 0.38, null, 'bronze'),
-  felt:   matte(0x565a5f, 1, 'felt'),
+const TEMPLATE_FACTORIES = {
+  body: () => metal(0x6b747d, 0.30, {
+    metalness: 0.78,
+    clearcoat: 0.48,
+    clearcoatRoughness: 0.22,
+    bumpMap: makeMetalFlakeBump(),
+    bumpScale: 0.012,
+  }, 'body'),
+  silver: () => metal(0xe2e6ea, 0.19, {
+    metalness: 0.96,
+    bumpMap: makeBrushedMetalTex(),
+    bumpScale: 0.004,
+  }, 'silver'),
+  chrome: () => metal(0xebeff2, 0.13, {
+    metalness: 1.0,
+    clearcoat: 0.24,
+    clearcoatRoughness: 0.10,
+  }, 'chrome'),
+  dark: () => metal(0x363b42, 0.36, { metalness: 0.82 }, 'dark'),
+  black: () => metal(0x1b1e22, 0.42, { metalness: 0.45 }, 'black'),
+  charcoal: () => metal(0x262a2f, 0.68, { metalness: 0.18 }, 'charcoal'),
+  rubber: () => matte(0x141619, 0.84, null, 'rubber'),
+  eva: () => matte(0x181a1d, 0.90, {
+    bumpMap: makeEvaFoamTex(),
+    bumpScale: 0.025,
+  }, 'eva'),
+  teal: () => metal(0x00a496, 0.20, {
+    metalness: 0.88,
+    clearcoat: 0.75,
+    clearcoatRoughness: 0.14,
+  }, 'teal'),
+  steel: () => metal(0x959ca4, 0.28, { metalness: 0.95 }, 'steel'),
+  brass: () => metal(0xc4a35a, 0.28, { metalness: 0.96 }, 'brass'),
+  bronze: () => metal(0xac7c40, 0.34, { metalness: 0.92 }, 'bronze'),
+  felt: () => matte(0x565a5f, 1.0, null, 'felt'),
 };
 
+const TEMPLATES = {};
+
 export const MAT = Object.fromEntries(
-  Object.keys(TEMPLATES).map((k) => [k, () => TEMPLATES[k]])
+  Object.keys(TEMPLATE_FACTORIES).map((k) => [
+    k,
+    () => {
+      if (!TEMPLATES[k]) TEMPLATES[k] = TEMPLATE_FACTORIES[k]();
+      return TEMPLATES[k];
+    },
+  ])
 );
 
 export function latheX(pts, seg) {
@@ -94,6 +127,7 @@ export function torusZ(r, tube, z) {
 export function taperTube(path, seg, radial, r0, r1) {
   const fr = path.computeFrenetFrames(seg, false);
   const pos = [];
+  const uvs = [];
   const idx = [];
   const c = new T.Vector3();
   const nrm = new T.Vector3();
@@ -107,6 +141,7 @@ export function taperTube(path, seg, radial, r0, r1) {
       const cs = -Math.cos(v);
       nrm.copy(fr.normals[a]).multiplyScalar(cs).addScaledVector(fr.binormals[a], sn).normalize();
       pos.push(c.x + r * nrm.x, c.y + r * nrm.y, c.z + r * nrm.z);
+      uvs.push(b / radial, t);
     }
   }
   for (let a = 0; a < seg; a++) {
@@ -118,6 +153,7 @@ export function taperTube(path, seg, radial, r0, r1) {
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
   geo.setIndex(idx);
   geo.computeVertexNormals();
   return geo;
@@ -249,25 +285,34 @@ export function ribbon(pts) {
   return s;
 }
 
-// Merge an array of non-textured BufferGeometries into a single draw call.
+// Merge an array of BufferGeometries into a single draw call, preserving UVs if present.
 export function mergeGeometries(geometries) {
   const prepared = [];
   let totalVerts = 0;
+  let hasUv = false;
   for (const raw of geometries) {
     const g = raw.index ? raw.toNonIndexed() : raw.clone();
     if (!g.attributes.normal) g.computeVertexNormals();
+    if (g.attributes.uv) hasUv = true;
     prepared.push(g);
     totalVerts += g.attributes.position.count;
   }
 
   const positions = new Float32Array(totalVerts * 3);
   const normals = new Float32Array(totalVerts * 3);
+  const uvs = hasUv ? new Float32Array(totalVerts * 2) : null;
   let offset = 0;
+  let uvOffset = 0;
   for (const g of prepared) {
     const pos = g.attributes.position.array;
     const nrm = g.attributes.normal.array;
+    const vertCount = g.attributes.position.count;
     positions.set(pos, offset);
     normals.set(nrm, offset);
+    if (uvs) {
+      if (g.attributes.uv) uvs.set(g.attributes.uv.array, uvOffset);
+      uvOffset += vertCount * 2;
+    }
     offset += pos.length;
     g.dispose();
   }
@@ -275,6 +320,7 @@ export function mergeGeometries(geometries) {
   const merged = new T.BufferGeometry();
   merged.setAttribute('position', new T.BufferAttribute(positions, 3));
   merged.setAttribute('normal', new T.BufferAttribute(normals, 3));
+  if (uvs) merged.setAttribute('uv', new T.BufferAttribute(uvs, 2));
   return merged;
 }
 

@@ -4,9 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!--page:start-->
-<title>Emeraldas Air Reel Viewer</title>
+<title>Emeraldas Air — Interactive 3D Reel Lab</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Saira+Condensed:wght@500;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Saira+Condensed:wght@600;700;800&family=Syne:wght@700;800&display=swap">
 <link rel="stylesheet" href="src/styles.css">
 <!--page:head-end-->
 </head>
@@ -18,19 +20,188 @@
   <div class="pins" id="pins"></div>
   <div class="tip" id="tip" hidden></div>
   <div class="scale" id="scale" aria-hidden="true"><i></i><b>10 mm</b></div>
-  <div class="linechip" id="linechip"><i id="line-sw" aria-hidden="true"></i><span id="line-m"></span><button type="button" id="line-reset" hidden>Reset line</button></div>
+  <div class="linechip" id="linechip"><i id="line-sw" aria-hidden="true"></i><span id="line-m"></span><button type="button" id="line-reset" data-i18n="resetLine" hidden>Reset line</button></div>
 
   <header class="title">
-    <p class="eyebrow">Daiwa &middot; eging reel</p>
-    <h1>Emeraldas Air <small>PC LT2500-H &middot; 2025 &middot; interactive teardown</small></h1>
+    <p class="eyebrow">
+      <span class="eyebrow-dot" aria-hidden="true"></span>
+      <span data-i18n="eyebrowBrand">Daiwa &middot; Eging Reel</span>
+      <span class="eyebrow-pill" data-i18n="eyebrowTech">ATD Type-L</span>
+    </p>
+    <h1>
+      <span class="hero-word">Emeraldas</span> <span class="hero-accent">Air</span>
+      <small data-i18n="heroSubtitle">PC LT2500-H &middot; 2025 &middot; interactive 3D teardown</small>
+    </h1>
     <ul class="specs" aria-label="Key specifications">
-      <li><b>175 g</b><span>Weight</span></li>
-      <li><b>5.7 : 1</b><span>Gear ratio</span></li>
-      <li><b>80 cm</b><span>Rated retrieve</span></li>
-      <li><b>10 kgf</b><span>Rated max drag</span></li>
-      <li><b>12 + 1</b><span>Bearings</span></li>
+      <li><b>175 g</b><span data-i18n="specWeight">Weight</span></li>
+      <li><b>5.7 : 1</b><span data-i18n="specGearRatio">Gear ratio</span></li>
+      <li><b>80 cm</b><span data-i18n="specRetrieve">Rated retrieve</span></li>
+      <li><b>10 kgf</b><span data-i18n="specMaxDrag">Rated max drag</span></li>
+      <li><b>12 + 1</b><span data-i18n="specBearings">Bearings</span></li>
     </ul>
   </header>
+
+  <div class="topbar" role="toolbar" aria-label="Explorer and theme controls">
+    <button
+      type="button"
+      class="pill-btn pill-badges"
+      id="btn-badges"
+      aria-expanded="false"
+      aria-controls="badges-pop"
+      title="View discovered parts, badges, and shortcuts"
+    >
+      <span class="pill-ico" aria-hidden="true">✦</span>
+      <span class="pill-meta">
+        <span class="pill-parts" id="parts-progress">0 / 53</span>
+        <span class="mini-bar" aria-hidden="true"><i id="parts-bar" style="width: 0%"></i></span>
+      </span>
+      <span class="badge-pill" id="badges-count" aria-label="Badges unlocked">0 / 6</span>
+    </button>
+
+    <button
+      type="button"
+      class="pill-btn pill-lang"
+      id="btn-lang"
+      aria-label="Switch language (English / Français)"
+      title="Switch language EN / FR (L)"
+    >
+      <span class="lang-opt is-active" data-lang-opt="en">EN</span>
+      <span class="lang-sep" aria-hidden="true">/</span>
+      <span class="lang-opt" data-lang-opt="fr">FR</span>
+    </button>
+
+    <button
+      type="button"
+      class="pill-btn pill-theme"
+      id="btn-theme"
+      aria-pressed="false"
+      title="Switch between Night Sea and Day Chart themes (T)"
+    >
+      <span class="theme-ico" aria-hidden="true">
+        <svg class="ico-moon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+        <svg class="ico-sun" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+        </svg>
+      </span>
+      <span id="theme-label">Night Sea</span>
+    </button>
+  </div>
+
+  <section class="badges-pop" id="badges-pop" role="dialog" aria-label="Explorer progress and badges" hidden>
+    <div class="pop-head">
+      <div>
+        <p class="pop-kicker" data-i18n="fieldLogKicker">Digital Playground</p>
+        <h3 data-i18n="fieldLogTitle">Field Log</h3>
+      </div>
+      <div class="pop-head-right">
+        <span class="catch-chip" title="Fish landed in Drag Demo">
+          <span aria-hidden="true">🦑</span>
+          <b id="catch-count">0</b>
+          <span data-i18n="catchUnit">landed</span>
+        </span>
+        <button type="button" class="pop-close" id="badges-close" aria-label="Close Field Log">&times;</button>
+      </div>
+    </div>
+
+    <div class="pop-progress">
+      <div class="pop-progress-row">
+        <span id="pop-parts-text">0 / 53 parts discovered</span>
+        <b id="pop-parts-pct">0%</b>
+      </div>
+      <div class="pop-bar" aria-hidden="true"><i id="pop-parts-bar" style="width: 0%"></i></div>
+    </div>
+
+    <div class="badge-grid" id="badge-grid" aria-label="Achievement badges">
+      <article class="badge-card" data-badge="first-cast">
+        <span class="badge-ico" aria-hidden="true">🎯</span>
+        <div class="badge-copy">
+          <h4>First Cast</h4>
+          <p>Release 5 m of braid over the LC-ABS lip.</p>
+        </div>
+      </article>
+      <article class="badge-card" data-badge="smooth-wind">
+        <span class="badge-ico" aria-hidden="true">⚡</span>
+        <div class="badge-copy">
+          <h4>Airdrive Flow</h4>
+          <p>Complete a full handle revolution.</p>
+        </div>
+      </article>
+      <article class="badge-card" data-badge="xray-scout">
+        <span class="badge-ico" aria-hidden="true">🔍</span>
+        <div class="badge-copy">
+          <h4>X-Ray Scout</h4>
+          <p>Inspect an internal gear or bearing.</p>
+        </div>
+      </article>
+      <article class="badge-card" data-badge="master-mechanic">
+        <span class="badge-ico" aria-hidden="true">🔧</span>
+        <div class="badge-copy">
+          <h4>Master Mechanic</h4>
+          <p>Reach the final assembly in Strip-down.</p>
+        </div>
+      </article>
+      <article class="badge-card" data-badge="squid-tamer">
+        <span class="badge-ico" aria-hidden="true">🦑</span>
+        <div class="badge-copy">
+          <h4>Squid Tamer</h4>
+          <p>Land a Squid or Big Squid with smooth ATD drag.</p>
+        </div>
+      </article>
+      <article class="badge-card" data-badge="trophy-bass">
+        <span class="badge-ico" aria-hidden="true">🐟</span>
+        <div class="badge-copy">
+          <h4>Bass Wrangler</h4>
+          <p>Hold strong against a surging Sea Bass.</p>
+        </div>
+      </article>
+    </div>
+
+    <div class="kbd-sheet" aria-label="Keyboard shortcuts">
+      <p class="kbd-title" data-i18n="kbdTitle">Quick Keys</p>
+      <div class="kbd-list">
+        <span><kbd>1</kbd>–<kbd>4</kbd> <span data-i18n="kbdCamera">Camera</span></span>
+        <span><kbd data-i18n="kbdSpace">Space</kbd> <span data-i18n="kbdWind">Wind</span></span>
+        <span><kbd>X</kbd> <span data-i18n="kbdXray">X-ray</span></span>
+        <span><kbd>D</kbd> <span data-i18n="kbdDrag">Drag</span></span>
+        <span><kbd>T</kbd> <span data-i18n="kbdTheme">Theme</span></span>
+        <span><kbd>L</kbd> <span data-i18n="kbdLang">EN / FR</span></span>
+        <span><kbd>R</kbd> <span data-i18n="kbdReset">Reset</span></span>
+      </div>
+    </div>
+
+    <div class="pop-foot">
+      <button type="button" class="pop-reset" id="badges-reset" data-i18n="resetProgress">Reset progress</button>
+    </div>
+  </section>
+
+  <nav class="dock" id="dock" aria-label="Quick-view camera presets">
+    <button type="button" class="dock-btn" data-cam="hero" aria-pressed="true">
+      <span class="dock-label" data-i18n="dockHero">Hero</span><kbd>1</kbd>
+    </button>
+    <button type="button" class="dock-btn" data-cam="spool" aria-pressed="false">
+      <span class="dock-label" data-i18n="dockSpool">Spool</span><kbd>2</kbd>
+    </button>
+    <button type="button" class="dock-btn" data-cam="mq" aria-pressed="false">
+      <span class="dock-label" data-i18n="dockMq">MQ Body</span><kbd>3</kbd>
+    </button>
+    <button type="button" class="dock-btn" data-cam="cutaway" aria-pressed="false">
+      <span class="dock-label" data-i18n="dockCutaway">Cutaway</span><kbd>4</kbd>
+    </button>
+    <button type="button" class="dock-btn dock-fight" data-cam="fight" aria-pressed="false" hidden>
+      <span class="dock-label" data-i18n="dockFight">Fight Cam</span><kbd>5</kbd>
+    </button>
+    <button type="button" class="dock-btn dock-rod" data-cam="rod" aria-pressed="false" hidden>
+      <span class="dock-label" data-i18n="dockRod">Rod Bend</span><kbd>6</kbd>
+    </button>
+    <button type="button" class="dock-btn dock-fish" data-cam="fish" aria-pressed="false" hidden>
+      <span class="dock-label" data-i18n="dockFish">Fish Cam</span><kbd>7</kbd>
+    </button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <aside class="panel" id="panel" aria-label="Reel parts">
     <section class="detail" id="detail" aria-live="polite"></section>
@@ -38,27 +209,27 @@
     <ul class="parts" id="parts"></ul>
     <div class="controls">
       <div class="row">
-        <button class="btn" id="btn-home" type="button">Whole reel</button>
-        <button class="btn" id="btn-spin" type="button" aria-pressed="false">Turn handle</button>
-        <button class="btn" id="btn-step" type="button">One turn</button>
-        <button class="btn" id="btn-xray" type="button" aria-pressed="false">X-ray</button>
-        <button class="btn" id="btn-pins" type="button" aria-pressed="true">Labels</button>
-        <button class="btn" id="btn-bail" type="button" aria-pressed="false">Open bail</button>
-        <button class="btn" id="btn-cast" type="button">Cast 5 m</button>
-        <button class="btn" id="btn-strip" type="button" aria-pressed="false">Strip down</button>
-        <button class="btn" id="btn-drag" type="button" aria-pressed="false">Drag demo</button>
-        <button class="btn" id="btn-sound" type="button" aria-pressed="true">Sound</button>
+        <button class="btn" id="btn-home" type="button" data-i18n="btnHome">Whole reel</button>
+        <button class="btn" id="btn-spin" type="button" aria-pressed="false" data-i18n="btnSpin">Turn handle</button>
+        <button class="btn" id="btn-step" type="button" data-i18n="btnStep">One turn</button>
+        <button class="btn" id="btn-xray" type="button" aria-pressed="false" data-i18n="btnXray">X-ray</button>
+        <button class="btn" id="btn-pins" type="button" aria-pressed="true" data-i18n="btnPins">Labels</button>
+        <button class="btn" id="btn-bail" type="button" aria-pressed="false" data-i18n="btnBailOpen">Open bail</button>
+        <button class="btn" id="btn-cast" type="button" data-i18n="btnCast">Cast 5 m</button>
+        <button class="btn" id="btn-strip" type="button" aria-pressed="false" data-i18n="btnStrip">Strip down</button>
+        <button class="btn" id="btn-drag" type="button" aria-pressed="false" data-i18n="btnDrag">Drag demo</button>
+        <button class="btn" id="btn-sound" type="button" aria-pressed="true" data-i18n="btnSound">Sound</button>
       </div>
       <div class="slider">
-        <label for="explode">Explode</label>
+        <label for="explode" data-i18n="sliderExplode">Explode</label>
         <input id="explode" type="range" min="0" max="100" value="0">
       </div>
       <div class="slider">
-        <label for="cut">Cut</label>
+        <label for="cut" data-i18n="sliderCut">Cut</label>
         <input id="cut" type="range" min="0" max="100" value="0">
       </div>
       <div class="slider">
-        <label for="speed">Speed</label>
+        <label for="speed" data-i18n="sliderSpeed">Speed</label>
         <input id="speed" type="range" min="5" max="300" step="5" value="50">
         <output id="speed-out" for="speed"></output>
       </div>
@@ -66,7 +237,7 @@
         <span id="pickup-readout"></span>
         <span id="drivetrain-readout"></span>
       </p>
-      <p class="note">Daiwa ratings appear above. The model groups parts for teaching and uses estimated dimensions and motion.</p>
+      <p class="note" data-i18n="disclaimerNote">Daiwa ratings appear above. The model groups parts for teaching and uses estimated dimensions and motion.</p>
     </div>
   </aside>
 </div>

@@ -24,6 +24,12 @@ import {
   torusX,
   torusZ,
 } from '../engine/geometry.js';
+import {
+  makeDragMedallionTex,
+  makeMqPlateTex,
+  makeRotorDecalTex,
+  makeSpoolSkirtTex,
+} from '../engine/textures.js';
 
 export const REEL_SPEC = {
   id: 'emeraldas-air-pc-lt2500-h',
@@ -202,35 +208,110 @@ export function buildEmeraldasAir(scene) {
   const rotorSpin = new T.Group(); root.add(rotorSpin);
   const handleSpin = new T.Group(); handleSpin.position.set(GX, GY, 0); root.add(handleSpin);
 
+  // Helpers for UV-mapped procedural decals under root.scale.z = -1 mirroring
+  function flipU(geo) {
+    const uv = geo.attributes.uv;
+    if (uv) {
+      for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
+      uv.needsUpdate = true;
+    }
+    return geo;
+  }
+
+  function texMat(key, opts) {
+    const mat = new T.MeshPhysicalMaterial({ side: T.DoubleSide, ...opts });
+    mat.userData.matKey = key;
+    return mat;
+  }
+
   /* --- Spool and drag ---------------------------------------------------- */
   const FELT = 'Soaked in drag grease, it slips against the metal washers on either side. That controlled slip is the drag.';
   let g;
 
   g = def('dragKnob', osc, {
     n: 'Drag knob', g: 'spool', shell: true, ex: [21.1, 0, 0], pin: [6.26, 1.3, 0.45],
-    t: 'A full-width I-beam bar on a black ringed face. It screws onto the tip of the main shaft and presses on the washer stack inside the spool: more turns, more pressure, more drag. The long bar gives plenty of grip for fine changes with wet fingers.',
+    t: 'A split-fluted polished bar on a matte black ringed face framed by a notched silver bezel. It screws onto the tip of the main shaft and presses on the washer stack inside the spool: more turns, more pressure, more drag.',
     f: [['Rated max drag', '10 kgf at the line'], ['Simulated torque', 'Illustrative']],
   });
   (function () {
-    const face = [[5.42, 0.6], [5.42, 0.95], [5.47, 1.0], [5.57, 1.05], [5.76, 1.32], [5.77, 2.08], [5.8, 2.12], [5.84, 2.1]];
-    for (let r = 2.0; r > 0.42; r -= 0.13) face.push([5.84, r], [5.865, r - 0.03], [5.865, r - 0.07], [5.84, r - 0.1]);
-    face.push([5.84, 0.4], [5.86, 0.36], [5.86, 0]);
+    // 1. Matte black stepped inner disc with 6 crisp concentric rings (matching step_10 & step_39)
+    const face = [[5.42, 0.6], [5.42, 0.95], [5.47, 1.0], [5.57, 1.05], [5.76, 1.32], [5.77, 1.98], [5.83, 1.98], [5.83, 1.72]];
+    for (let i = 0; i < 6; i++) {
+      const rOuter = 1.66 - i * 0.19;
+      const rInner = rOuter - 0.14;
+      face.push([5.84, rOuter], [5.885, rOuter - 0.025], [5.885, rInner + 0.025], [5.84, rInner]);
+    }
+    face.push([5.85, 0.48], [5.88, 0.44], [5.88, 0]);
     mesh(g, latheX(face, 160), MAT.black());
-    mesh(g, torusX(1.62, 0.028, 5.87), MAT.silver());
-    const half = [[1.9, 0.5], [1.8, 0.52], [1.68, 0.4], [1.5, 0.2], [1.2, 0.15], [0.6, 0.13], [0.42, 0.2]];
-    const outline = [];
-    half.forEach((q) => { outline.push([q[1], q[0]]); });
-    half.slice().reverse().forEach((q) => { outline.push([q[1], -q[0]]); });
-    half.forEach((q) => { outline.push([-q[1], -q[0]]); });
-    half.slice().reverse().forEach((q) => { outline.push([-q[1], q[0]]); });
-    const bar = extrude(poly(outline), 0.22, 0.07, 50);
-    bar.rotateY(Math.PI / 2); bar.translate(6.06, 0, 0);
-    mesh(g, bar, MAT.silver());
-    const spine = extrude(poly([[0.05, 1.86], [0.05, -1.86], [-0.05, -1.86], [-0.05, 1.86]]), 0.08, 0.035, 30);
-    spine.rotateY(Math.PI / 2); spine.translate(6.21, 0, 0);
-    mesh(g, spine, MAT.silver());
-    mesh(g, latheX(curve([[6.09, 0.46], [6.16, 0.46], [6.24, 0.42], [6.27, 0.36], [6.27, 0]], 30), 96), MAT.silver());
-    mesh(g, cylX(0.33, 6.26, 6.29, 64), MAT.black());
+
+    // 2. Bright polished silver/chrome outer stepped bezel ring with opposed curved finger notches
+    const bezelPts = [
+      [5.75, 1.92], [5.75, 2.09], [5.82, 2.13], [5.95, 2.12],
+      [6.02, 2.06], [6.03, 1.94], [5.97, 1.84], [5.94, 1.72],
+      [5.84, 1.68], [5.83, 1.92], [5.75, 1.92],
+    ];
+    mesh(g, latheX(bezelPts, 160), MAT.chrome());
+    // Subtle dark outer accent groove between bezel steps
+    mesh(g, torusX(1.70, 0.024, 5.88), MAT.dark());
+    // Opposed curved finger-notch reliefs on left/right flanks of outer silver bezel (step_10)
+    [-1, 1].forEach((s) => {
+      const notch = extrude(poly([
+        [0.64, s * 1.64], [0.42, s * 1.84], [-0.42, s * 1.84], [-0.64, s * 1.64],
+        [-0.48, s * 1.56], [0.48, s * 1.56],
+      ]), 0.11, 0.03, 40);
+      notch.rotateY(Math.PI / 2);
+      notch.rotateX(Math.PI / 2);
+      notch.translate(5.90, 0, 0);
+      mesh(g, notch, MAT.black());
+    });
+
+    // 3. Split / hollow-fluted polished silver central wing bar (two raised parallel rails flaring into outer ring)
+    [-1, 1].forEach((sideY) => {
+      // Recessed dark flute channel down the center of each wing
+      const fluteShape = poly([
+        [-0.14, sideY * 0.42], [0.14, sideY * 0.42],
+        [0.24, sideY * 1.82], [-0.24, sideY * 1.82],
+      ]);
+      const flute = extrude(fluteShape, 0.16, 0.03, 35);
+      flute.rotateY(Math.PI / 2);
+      flute.translate(6.00, 0, 0);
+      mesh(g, flute, MAT.dark());
+
+      // Two raised parallel polished chrome rails framing the hollow flute and flaring smoothly into the outer ring
+      [-1, 1].forEach((sideZ) => {
+        const railShape = poly([
+          [sideZ * 0.10, sideY * 0.40],
+          [sideZ * 0.25, sideY * 0.44],
+          [sideZ * 0.23, sideY * 1.38],
+          [sideZ * 0.34, sideY * 1.68],
+          [sideZ * 0.56, sideY * 1.92],
+          [sideZ * 0.46, sideY * 2.02],
+          [sideZ * 0.24, sideY * 1.96],
+          [sideZ * 0.15, sideY * 1.66],
+          [sideZ * 0.10, sideY * 1.30],
+        ]);
+        const rail = extrude(railShape, 0.24, 0.055, 45);
+        rail.rotateY(Math.PI / 2);
+        rail.translate(6.10, 0, 0);
+        mesh(g, rail, MAT.chrome());
+      });
+    });
+
+    // 4. Central brushed gunmetal medallion in a raised bright silver bezel with Daiwa D-Vec emblem
+    mesh(g, latheX(curve([
+      [5.94, 0.54], [6.08, 0.53], [6.20, 0.50], [6.27, 0.45],
+      [6.28, 0.41], [6.25, 0.39], [6.25, 0],
+    ], 36), 96), MAT.chrome());
+    const medGeo = flipU(new T.CircleGeometry(0.405, 64));
+    medGeo.rotateY(Math.PI / 2);
+    medGeo.translate(6.268, 0, 0);
+    mesh(g, medGeo, texMat('dragMedallion', {
+      map: makeDragMedallionTex(),
+      metalness: 0.48,
+      roughness: 0.24,
+      clearcoat: 0.65,
+      clearcoatRoughness: 0.12,
+    }));
   })();
 
   g = def('dragSeal', osc, {
@@ -265,21 +346,89 @@ export function buildEmeraldasAir(scene) {
 
   g = def('spool', osc, {
     n: 'Spool', g: 'spool', shell: true, ex: [15.9, 0, 0], pin: [2.6, 1.65, 1.62],
-    t: 'A shallow 2500-size spool for thin braid. The long skirt slides over the rotor, the ribbed arbor holds the line, and the cup at the front houses the drag stack.',
-    f: [['Capacity', 'PE 0.8 – 200 m'], ['Size', 'LT 2500'], ['Family', 'Airdrive spool']],
+    t: 'A shallow 2500-size LC-ABS spool for thin braid. The skirt carries angled emerald-teal cutout ports and a Perfect Line Stopper clip, the ribbed arbor holds the line, and the front cup houses the drag stack.',
+    f: [['Capacity', 'PE 0.8 – 200 m'], ['Size', 'LT 2500'], ['Family', 'Airdrive LC-ABS spool']],
   });
-  mesh(g, latheX([
-    [3.55, 2.12], [1.74, 2.12], [1.68, 2.17], [1.69, 2.27], [1.74, 2.3], [3.62, 2.3], [3.72, 2.26],
-    [3.78, 2.14], [3.8, 1.86], [3.84, 1.8], [5.28, 1.8], [5.32, 1.86], [5.34, 2.16],
-    [5.38, 2.26], [5.46, 2.3], [5.56, 2.27], [5.61, 2.18], [5.62, 1.34], [5.58, 1.3], [4.9, 1.3],
-    [4.9, 0.35], [3.9, 0.35], [3.9, 0.6], [3.8, 0.6],
-  ], 160), MAT.silver());
-  // Merge all 13 spool arbor ribs into a single draw call.
-  const ribTransforms = [];
-  for (let i = 0; i < 13; i++) ribTransforms.push({ pos: [3.96 + i * 0.105, 0, 0] });
-  mergedInstances(g, torusX(1.803, 0.014, 0), ribTransforms, MAT.steel());
-  mesh(g, torusX(2.24, 0.075, 5.6), MAT.teal());
-  mesh(g, torusX(2.3, 0.03, 1.78), MAT.teal());
+  (function () {
+    // Silver machined aluminum spool body & ribbed arbor (front outer flange transitions cleanly to teal LC-ABS lip)
+    mesh(g, latheX([
+      [3.55, 2.12], [1.74, 2.12], [1.68, 2.17], [1.69, 2.27], [1.74, 2.30], [3.62, 2.30], [3.72, 2.26],
+      [3.78, 2.14], [3.80, 1.86], [3.84, 1.80], [5.28, 1.80], [5.32, 1.86], [5.34, 2.14],
+      [5.54, 2.13], [5.60, 2.11], [5.61, 1.34], [5.58, 1.30], [4.90, 1.30],
+      [4.90, 0.35], [3.90, 0.35], [3.90, 0.60], [3.80, 0.60],
+    ], 160), MAT.silver());
+
+    // Thick, multi-stepped vibrant anodized emerald-teal LC-ABS front casting lip (matching step_8, step_10, step_39, step_47)
+    mesh(g, latheX([
+      [5.32, 2.13], [5.35, 2.23], [5.41, 2.32], [5.50, 2.34],
+      [5.57, 2.31], [5.63, 2.24], [5.65, 2.16], [5.61, 2.12],
+      [5.54, 2.11], [5.32, 2.13],
+    ], 160), MAT.teal());
+    // Subtle dark machined micro-undercut ring behind the teal LC-ABS lip
+    mesh(g, torusX(2.16, 0.018, 5.33), MAT.dark());
+
+    // Merge all 13 spool arbor ribs into a single draw call.
+    const ribTransforms = [];
+    for (let i = 0; i < 13; i++) ribTransforms.push({ pos: [3.96 + i * 0.105, 0, 0] });
+    mergedInstances(g, torusX(1.803, 0.014, 0), ribTransforms, MAT.steel());
+
+    // High-res cylindrical skirt graphic overlay (angled emerald-teal ports, diagonal slashes, Emeraldas & D-Vec markings)
+    const skirtGeo = flipU(new T.CylinderGeometry(2.307, 2.307, 1.86, 128, 1, true));
+    skirtGeo.rotateZ(-Math.PI / 2);
+    skirtGeo.translate(2.68, 0, 0);
+    mesh(g, skirtGeo, texMat('spoolSkirt', {
+      map: makeSpoolSkirtTex(),
+      metalness: 0.72,
+      roughness: 0.24,
+      clearcoat: 0.36,
+      clearcoatRoughness: 0.18,
+    }));
+
+    // Crisp anodized emerald-teal accent rings bounding the spool skirt
+    mesh(g, torusX(2.305, 0.025, 1.75), MAT.teal());
+    mesh(g, torusX(2.295, 0.018, 3.63), MAT.teal());
+
+    // 3D Perfect Line Stopper clip seated in recessed pocket on upper skirt (aligned with u = 0.655 on makeSpoolSkirtTex)
+    const clipTheta = Math.PI * 2 * (1 - 0.655);
+    const clipNy = -Math.sin(clipTheta);
+    const clipNz = Math.cos(clipTheta);
+    const clipGroup = new T.Group();
+    clipGroup.position.set(3.27, 2.304 * clipNy, 2.304 * clipNz);
+    clipGroup.rotation.x = clipTheta + Math.PI / 2;
+    g.add(clipGroup);
+
+    // Recessed silver/dark bezel surround framing the clip pocket
+    const bezelShape = new T.Shape();
+    bezelShape.moveTo(-0.18, -0.27);
+    bezelShape.lineTo(0.18, -0.27);
+    bezelShape.quadraticCurveTo(0.22, -0.27, 0.22, -0.22);
+    bezelShape.lineTo(0.22, 0.22);
+    bezelShape.quadraticCurveTo(0.22, 0.27, 0.18, 0.27);
+    bezelShape.lineTo(-0.18, 0.27);
+    bezelShape.quadraticCurveTo(-0.22, 0.27, -0.22, 0.22);
+    bezelShape.lineTo(-0.22, -0.22);
+    bezelShape.quadraticCurveTo(-0.22, -0.27, -0.18, -0.27);
+    const bezelGeo = extrude(bezelShape, 0.04, 0.015, 35);
+    bezelGeo.rotateX(Math.PI / 2);
+    mesh(clipGroup, bezelGeo, MAT.dark(), [0, 0.012, 0]);
+
+    // Matte black sculpted horizontal rounded-rectangular Perfect Line Stopper tab (step_47 & step_8)
+    const tabShape = new T.Shape();
+    tabShape.moveTo(-0.11, -0.21);
+    tabShape.lineTo(0.11, -0.21);
+    tabShape.quadraticCurveTo(0.15, -0.21, 0.15, -0.16);
+    tabShape.lineTo(0.15, 0.16);
+    tabShape.quadraticCurveTo(0.15, 0.21, 0.11, 0.21);
+    tabShape.lineTo(-0.11, 0.21);
+    tabShape.quadraticCurveTo(-0.15, 0.21, -0.15, 0.16);
+    tabShape.lineTo(-0.15, -0.16);
+    tabShape.quadraticCurveTo(-0.15, -0.21, -0.11, -0.21);
+    const tabGeo = extrude(tabShape, 0.075, 0.025, 40);
+    tabGeo.rotateX(Math.PI / 2);
+    mesh(clipGroup, tabGeo, MAT.black(), [0.01, 0.055, 0]);
+    // Subtle raised center grip ridge on clip tab
+    mesh(clipGroup, new T.BoxGeometry(0.08, 0.025, 0.26), MAT.charcoal(), [0.02, 0.105, 0]);
+  })();
 
   g = def('spoolBearing', osc, {
     n: 'Spool bearings', g: 'spool', inside: true, at: [4.2, 0, 0], ex: [12.6, 0, 0], pin: [0, 0.35, 0],
@@ -358,6 +507,69 @@ export function buildEmeraldasAir(scene) {
     mesh(g, geo, MAT.body());
     mesh(g, geo, MAT.body(), null, [Math.PI, 0, 0]);
     mesh(g, smooth(new T.CapsuleGeometry(0.1, 1.2, 6, 16)), MAT.teal(), [2.25, -2.83, 0], [0, 0, Math.PI / 2]);
+
+    // Crisp silver-white "AIRDRIVE" lettering decals conforming to both rotor arm cheeks (matching step_8.png)
+    const armPos = geo.attributes.position;
+    const stations = 16;
+    const x0 = 0.58;
+    const x1 = 1.92;
+    const profileY = [];
+    for (let i = 0; i <= stations; i++) {
+      const xi = x0 + (i / stations) * (x1 - x0);
+      let maxY = 3.24;
+      let found = false;
+      for (let k = 0; k < armPos.count; k++) {
+        if (Math.abs(armPos.getZ(k)) > 0.56) continue;
+        if (Math.abs(armPos.getX(k) - xi) < 0.09) {
+          const vy = armPos.getY(k);
+          if (!found || vy > maxY) { maxY = vy; found = true; }
+        }
+      }
+      profileY.push(maxY + 0.048);
+    }
+
+    const decalMat = texMat('rotorDecal', {
+      map: makeRotorDecalTex(),
+      alphaTest: 0.35,
+      metalness: 0.25,
+      roughness: 0.24,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+
+    [-1, 1].forEach((side) => {
+      const pos = [];
+      const nrm = [];
+      const uv = [];
+      const idx = [];
+      const halfZ = 0.17;
+      for (let i = 0; i <= stations; i++) {
+        const t = i / stations;
+        const xi = x0 + t * (x1 - x0);
+        const yi = side * profileY[i];
+        const u = side < 0 ? t : 1 - t;
+        // Row 0: z = -halfZ (top in world +Y after rotorRest = PI/2 -> v = 1)
+        // Row 1: z = +halfZ (bottom in world -Y -> v = 0)
+        pos.push(xi, yi, -halfZ, xi, yi, halfZ);
+        nrm.push(0, side, 0, 0, side, 0);
+        uv.push(u, 1, u, 0);
+      }
+      for (let i = 0; i < stations; i++) {
+        const a = i * 2;
+        const b = a + 1;
+        const c = a + 2;
+        const d = a + 3;
+        idx.push(a, b, c, b, d, c);
+      }
+      const dGeo = new T.BufferGeometry();
+      dGeo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+      dGeo.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3));
+      dGeo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+      dGeo.setIndex(idx);
+      const dm = mesh(g, dGeo, decalMat);
+      dm.castShadow = false;
+    });
   })();
 
   g = def('friction', root, {
@@ -374,12 +586,12 @@ export function buildEmeraldasAir(scene) {
     t: 'The bail arm. It runs from the hinge screw down into the roller end cap, holding the line roller, and swings with the bail wire when you open the bail.',
   });
   (function () {
-    mesh(g, latheY(curve([[3.32, 0.3], [3.36, 0.34], [3.44, 0.33], [3.49, 0.26], [3.5, 0]], 24), 64), MAT.silver(), [RX, 0, 0]);
+    mesh(g, latheY(curve([[3.32, 0.3], [3.36, 0.34], [3.44, 0.33], [3.49, 0.26], [3.5, 0]], 24), 64), MAT.chrome(), [RX, 0, 0]);
     const path = new T.CatmullRomCurve3([
       new T.Vector3(RX + 0.02, 3.42, -0.12), new T.Vector3(RX + 0.08, 3.46, -0.36),
       new T.Vector3(RX + 0.06, 3.36, -0.58), new T.Vector3(RX + 0.02, 3.2, -0.68),
     ], false, 'centripetal');
-    mesh(g, taperTube(path, 40, 24, 0.2, 0.24), MAT.silver());
+    mesh(g, taperTube(path, 40, 24, 0.2, 0.24), MAT.chrome());
   })();
 
   g = def('leverScrew', rotorSpin, {
@@ -393,7 +605,7 @@ export function buildEmeraldasAir(scene) {
     n: 'Roller bushing', g: 'rotor', at: [RX, RY, 0], ex: [9.3, 2.0, -0.55], pin: [0, 0.24, 0.3],
     t: 'A collar on the bail-arm side that centres the line roller assembly.',
   });
-  mesh(g, latheZ(curve([[0.25, 0.1], [0.25, 0.3], [0.28, 0.35], [0.34, 0.36], [0.38, 0.31], [0.39, 0.1]], 30), 64), MAT.silver());
+  mesh(g, latheZ(curve([[0.25, 0.1], [0.25, 0.3], [0.28, 0.35], [0.34, 0.36], [0.38, 0.31], [0.39, 0.1]], 30), 64), MAT.chrome());
   g.rotation.x = ROLLER_TILT;
 
   g = def('rollerBearing', bailArm, {
@@ -427,31 +639,38 @@ export function buildEmeraldasAir(scene) {
 
   g = def('collarB', bailArm, {
     n: 'Roller end cap', g: 'rotor', at: [RX, RY, 0], ex: [9.3, 2.0, -2.4], pin: [0, 0.24, -0.26],
-    t: 'The big rounded cap on the outer end of the roller. The bail wire and the bail arm both meet here, and its smooth shape lets the line slide off when you cast.',
+    t: 'The sculpted satin-chrome cap on the outer end of the roller. The bail wire and the bail arm both meet here, and its smooth profile lets the line slide cleanly into the roller.',
   });
-  mesh(g, latheZ(curve([[-0.26, 0.1], [-0.26, 0.36], [-0.3, 0.42], [-0.42, 0.45], [-0.58, 0.43], [-0.7, 0.35], [-0.78, 0.2], [-0.8, 0]], 60), 96), MAT.body());
+  mesh(g, latheZ(curve([[-0.26, 0.1], [-0.26, 0.36], [-0.3, 0.42], [-0.42, 0.45], [-0.58, 0.43], [-0.7, 0.35], [-0.78, 0.2], [-0.8, 0]], 60), 96), MAT.chrome());
   g.rotation.x = ROLLER_TILT;
 
   g = def('wire', bailArm, {
     n: 'Bail wire', g: 'rotor', ex: [10.6, 0, -3.6], pin: [3.7, 0, -WIRE_R],
-    t: 'A closed bail guides the line into the roller. Opening it clears the path for line to peel off the front lip during a cast.',
+    t: 'A slender tubular AIRDRIVE bail that guides line cleanly into the roller. Opening it clears the path for line to peel off the LC-ABS front lip during a cast.',
     f: [['Family', 'Airdrive bail']],
   });
   (function () {
+    // Asymmetric parabolic AIRDRIVE bail arch matching step_10.png & step_39.png
     const pts = [];
-    for (let k = 0; k <= 40; k++) {
-      const t = (k / 40) * Math.PI;
-      const blend = Math.pow(1 - k / 40, 3);
-      pts.push(new T.Vector3(RX - Math.sin(t) * 0.15, Math.cos(t) * RY + 0.3 * blend, -0.5 * blend - Math.sin(t) * WIRE_R));
+    for (let k = 0; k <= 48; k++) {
+      const u = k / 48;
+      const t = u * Math.PI;
+      const blend = Math.pow(1 - u, 3);
+      const asym = Math.sin(t) * (0.18 * Math.cos(t));
+      const archX = RX - Math.sin(t) * 0.22 + Math.sin(t * 2) * 0.08;
+      const archY = Math.cos(t) * RY + 0.30 * blend + asym * 0.65;
+      const archZ = -0.50 * blend - Math.pow(Math.sin(t), 0.92) * (WIRE_R + 0.12 * (1 - u));
+      pts.push(new T.Vector3(archX, archY, archZ));
     }
-    mesh(g, new T.TubeGeometry(new T.CatmullRomCurve3(pts), 200, 0.07, 16), MAT.silver());
+    mesh(g, new T.TubeGeometry(new T.CatmullRomCurve3(pts), 200, 0.064, 16), MAT.chrome());
   })();
 
   g = def('holder', bailArm, {
     n: 'Bail holder', g: 'rotor', ex: [9.3, -2.0, 0], pin: [RX + 0.3, -3.0, 0.2],
     t: 'Holds the far end of the bail wire on the opposite rotor arm and swings with it on the holder screw.',
   });
-  mesh(g, new T.SphereGeometry(0.3, 48, 32), MAT.silver(), [RX, -RY, 0]).scale.set(1.35, 0.95, 1.15);
+  mesh(g, new T.SphereGeometry(0.3, 48, 32), MAT.chrome(), [RX, -RY, 0]).scale.set(1.42, 0.96, 1.18);
+  mesh(g, latheY(curve([[-RY - 0.14, 0.26], [-RY - 0.24, 0.28], [-RY - 0.32, 0.21], [-RY - 0.34, 0]], 20), 48), MAT.chrome(), [RX, 0, 0]);
 
   g = def('holderScrew', rotorSpin, {
     n: 'Holder screw', g: 'rotor', ex: [9.3, -3.4, 0], pin: [RX, -3.3, 0],
@@ -500,25 +719,45 @@ export function buildEmeraldasAir(scene) {
     p.needsUpdate = true;
     smooth(fg, 60);
     mesh(g, fg, MAT.body());
+
+    // Right-side matte charcoal rounded-triangular inlay panel framing the handle screw cap (matching step_8.png)
+    const inlay = splineShape([
+      [GX + 1.02, GY + 0.56],
+      [GX + 0.35, GY + 1.18],
+      [GX - 0.58, GY + 1.05],
+      [GX - 1.38, GY - 0.15],
+      [GX - 1.45, GY - 1.20],
+      [GX - 0.48, GY - 1.48],
+      [GX + 0.70, GY - 1.12],
+      [GX + 1.18, GY - 0.32],
+    ]);
+    const capHole = new T.Path();
+    capHole.absarc(GX, GY, 0.68, 0, Math.PI * 2, true);
+    inlay.holes.push(capHole);
+    const inlayGeo = extrude(inlay, 0.10, 0.045, 50);
+    mesh(g, inlayGeo, MAT.charcoal(), [0, 0, -BODY_HALF + 0.01]);
   })();
 
-  // Ghost of the rod and first stripping guide, for context only
+  // Ghost of the rod and first stripping guide, for context outside Drag Demo
+  const ghostGroup = new T.Group();
+  ghostGroup.name = 'ghostRodContext';
+  root.add(ghostGroup);
   (function () {
     const ghost = new T.MeshStandardMaterial({ color: 0x8c949c, transparent: true, opacity: 0.14, roughness: 0.6, depthWrite: false });
     const m = new T.Mesh(cylX(0.5, -5.5, 75, 48), ghost);
-    m.position.set(0, 8.8, 0); root.add(m); m.userData.ghost = true;
+    m.position.set(0, 8.8, 0); ghostGroup.add(m); m.userData.ghost = true;
     const gm = new T.MeshStandardMaterial({ color: 0x8c949c, metalness: 0.6, roughness: 0.4, transparent: true, opacity: 0.45, depthWrite: false });
     const ringG = new T.TorusGeometry(1.0, 0.08, 12, 64); ringG.rotateY(Math.PI / 2);
-    const gr = new T.Mesh(ringG, gm); gr.position.set(GUIDE_X, GUIDE_Y, 0); root.add(gr); gr.userData.ghost = true;
+    const gr = new T.Mesh(ringG, gm); gr.position.set(GUIDE_X, GUIDE_Y, 0); ghostGroup.add(gr); gr.userData.ghost = true;
     [-1, 1].forEach((k) => {
       const leg = new T.Mesh(rodBetween([GUIDE_X, GUIDE_Y + 1.0, k * 0.15], [GUIDE_X - 1.4 * k, 8.4, k * 0.4], 0.05, 0.05), gm);
-      root.add(leg); leg.userData.ghost = true;
+      ghostGroup.add(leg); leg.userData.ghost = true;
     });
   })();
 
   g = def('guard', root, {
     n: 'Rear guard', g: 'body', shell: true, ex: [-3.6, -2.4, 0], pin: [-4.4, -0.3, 0.8],
-    t: 'A cover over the back of the body. It takes the knocks when the reel is put down on rocks or a deck.',
+    t: 'A sculpted bright satin-silver cover over the back of the body. It takes the knocks when the reel is put down on rocks or a deck.',
   });
   (function () {
     const s = new T.Shape();
@@ -529,7 +768,24 @@ export function buildEmeraldasAir(scene) {
     ).getPoints(80);
     out.forEach((v, k) => { if (k) s.lineTo(v.x, v.y); else s.moveTo(v.x, v.y); });
     s.lineTo(-1.25, -1.2); s.absarc(GX, GY, BODY_R - 0.08, -1.41, 2.3, true); s.closePath();
-    mesh(g, extrude(s, 1.7, 0.26, 60), MAT.dark());
+    mesh(g, extrude(s, 1.66, 0.26, 60), MAT.silver());
+
+    // Sculpted central vertical ridge/bevel crest down the outer spine of the rear guard (matching step_8.png)
+    const spine = new T.Shape();
+    const spineOut = new T.CatmullRomCurve3(
+      [[-3.12, 2.18], [-4.02, 1.44], [-4.64, 0.28], [-4.84, -0.82], [-4.30, -1.60], [-3.05, -1.92], [-1.78, -1.90]].map((p) => new T.Vector3(p[0], p[1], 0)),
+      false,
+      'centripetal'
+    ).getPoints(64);
+    const spineIn = new T.CatmullRomCurve3(
+      [[-1.78, -1.62], [-2.95, -1.62], [-3.98, -1.34], [-4.40, -0.72], [-4.22, 0.24], [-3.68, 1.24], [-2.95, 1.92]].map((p) => new T.Vector3(p[0], p[1], 0)),
+      false,
+      'centripetal'
+    ).getPoints(64);
+    spineOut.forEach((v, k) => { if (k) spine.lineTo(v.x, v.y); else spine.moveTo(v.x, v.y); });
+    spineIn.forEach((v) => { spine.lineTo(v.x, v.y); });
+    spine.closePath();
+    mesh(g, extrude(spine, 0.42, 0.22, 55), MAT.silver());
   })();
 
   g = def('guardScrews', root, {
@@ -641,11 +897,35 @@ export function buildEmeraldasAir(scene) {
 
   g = def('plate', root, {
     n: 'Side plate', g: 'body', shell: true, at: [GX, GY, 0], ex: [0, 0, 5.4], pin: [1.05, 0.9, 1.2], v: [2.9, 1.35],
-    t: 'A large round plate that screws into the body like a lid. It closes the gear box and supports the drive gear. The turquoise ring marks its edge.',
+    t: 'A large round Monocoque engine plate that screws directly into the body like a lid. It closes the gear box, supports the drive gear, and is framed by an anodized emerald-teal ring.',
   });
-  mesh(g, latheZ([[1.0, 1.7], [1.12, 1.7], [1.17, 1.66], [1.19, 1.56], [1.19, 1.3], [1.22, 1.24], [1.25, 1.12], [1.3, 1.02], [1.33, 0.84], [1.39, 0.74], [1.47, 0.66], [1.5, 0.56], [1.5, 0.3]], 192), MAT.silver());
-  mesh(g, torusZ(1.64, 0.075, 1.14), MAT.teal());
-  mesh(g, torusZ(1.42, 0.012, 1.19), MAT.steel());
+  (function () {
+    mesh(g, latheZ([[1.0, 1.7], [1.12, 1.7], [1.17, 1.66], [1.19, 1.56], [1.19, 1.3], [1.22, 1.24], [1.25, 1.12], [1.3, 1.02], [1.33, 0.84], [1.39, 0.74], [1.47, 0.66], [1.5, 0.56], [1.5, 0.3]], 192), MAT.silver());
+    // Conforming concentric-brushed front annular face with MQ MONOCOQUE BODY / LIGHT & TOUGH / HI SPEED 5.7:1 markings
+    const faceGeo = latheZ([
+      [1.200, 1.56], [1.200, 1.30], [1.230, 1.24], [1.260, 1.12],
+      [1.310, 1.02], [1.340, 0.84], [1.400, 0.74],
+    ], 160);
+    const fPos = faceGeo.attributes.position;
+    const fUv = faceGeo.attributes.uv;
+    const maxR = 1.58;
+    for (let i = 0; i < fPos.count; i++) {
+      const vx = fPos.getX(i);
+      const vy = fPos.getY(i);
+      // Negate X in U to compensate for root.scale.z = -1 so arc lettering reads left-to-right
+      fUv.setXY(i, 0.5 - vx / (2 * maxR), 0.5 + vy / (2 * maxR));
+    }
+    fUv.needsUpdate = true;
+    mesh(g, faceGeo, texMat('mqPlate', {
+      map: makeMqPlateTex(),
+      metalness: 0.74,
+      roughness: 0.24,
+      clearcoat: 0.28,
+      clearcoatRoughness: 0.18,
+    }));
+    mesh(g, torusZ(1.64, 0.075, 1.14), MAT.teal());
+    mesh(g, torusZ(1.42, 0.012, 1.205), MAT.steel());
+  })();
 
   g = def('bearingGB', root, {
     n: 'Drive gear bearing, body side', g: 'body', inside: true, at: [GX, GY, -0.9], ex: [0, 0, -1.5], pin: [0, 0.48, 0], v: GROUPS.osc.view,
@@ -655,10 +935,15 @@ export function buildEmeraldasAir(scene) {
 
   g = def('cap', root, {
     n: 'Handle screw cap', g: 'body', at: [GX, GY, 0], ex: [0, 0, -2.6], pin: [0, 0.4, -1.45], v: GROUPS.osc.view,
-    t: 'Covers the unused end of the drive gear. Swap it with the handle to change between left-hand and right-hand winding.',
+    t: 'Covers the unused end of the drive gear with a concentric-turned silver face and emerald-teal accent bezel. Swap it with the handle to switch between left- and right-hand winding.',
   });
-  mesh(g, latheZ(curve([[-BODY_HALF, 0.62], [-1.3, 0.6], [-1.4, 0.5], [-1.44, 0.3], [-1.45, 0]], 24), 96), MAT.silver());
-  mesh(g, torusZ(0.58, 0.035, -1.22), MAT.teal());
+  // Concentric lathe-turned silver cap body + bright chrome chamfered outer ring + recessed emerald-teal bezel (step_8.png)
+  mesh(g, latheZ([
+    [-BODY_HALF, 0.62], [-1.24, 0.61], [-1.32, 0.57], [-1.38, 0.50],
+    [-1.42, 0.44], [-1.40, 0.39], [-1.44, 0.34], [-1.45, 0.16], [-1.455, 0],
+  ], 128), MAT.silver());
+  mesh(g, torusZ(0.54, 0.042, -1.33), MAT.chrome());
+  mesh(g, torusZ(0.61, 0.032, -1.21), MAT.teal());
 
   /* --- Oscillation ------------------------------------------------------- */
   g = def('oscGear', root, {
@@ -726,7 +1011,7 @@ export function buildEmeraldasAir(scene) {
     mesh(g, taperTube(arm, 140, 28, 0.34, 0.2), MAT.silver());
     mesh(g, new T.SphereGeometry(0.3, 40, 28), MAT.silver(), [0, -ARM, 5.25]);
     mesh(g, cylZ(0.1, 5.25, KB + 3.7, 24), MAT.steel(), [0, -ARM, 0]);
-    mesh(g, latheZ(curve([[5.38, 0.3], [5.42, 0.42], [5.5, 0.47], [5.56, 0.45], [5.6, 0.36]], 24), 64), MAT.silver(), [0, -ARM, 0]);
+    mesh(g, latheZ(curve([[5.38, 0.3], [5.42, 0.42], [5.5, 0.47], [5.56, 0.45], [5.6, 0.36]], 24), 64), MAT.chrome(), [0, -ARM, 0]);
   })();
 
   g = def('knobBearingA', handleSpin, {
@@ -737,7 +1022,7 @@ export function buildEmeraldasAir(scene) {
 
   g = def('knob', handleSpin, {
     n: 'Handle knob', g: 'handle', shell: true, at: [0, -ARM, 0], ex: [0, 0, 10.2], pin: [0, 0.95, KB + 2.3],
-    t: 'The round, high-density EVA knob grips when wet and turns on two bearings as your hand moves around the crank.',
+    t: 'The round, high-density matte EVA foam knob grips securely when wet and turns on two bearings as your hand moves around the crank.',
     f: [['Style', 'Power Round Type EVA']],
   });
   mesh(g, latheZ(
@@ -746,7 +1031,7 @@ export function buildEmeraldasAir(scene) {
       [KB + 1.90, 1.00], [KB + 2.70, 1.05], [KB + 3.33, 0.91], [KB + 3.75, 0.57],
     ], 72).concat([[KB + 3.75, 0.31], [KB, 0.31], [KB, 0.40]]),
     96
-  ), MAT.rubber());
+  ), MAT.eva());
 
   g = def('knobBearingB', handleSpin, {
     n: 'Knob bearing, outer', g: 'handle', inside: true, at: [0, -ARM, KB + 3.4], ex: [0, 0, 11.2], pin: [0, 0.3, 0],
@@ -762,11 +1047,15 @@ export function buildEmeraldasAir(scene) {
 
   g = def('knobCap', handleSpin, {
     n: 'Knob cap', g: 'handle', at: [0, -ARM, 0], ex: [0, 0, 12.5], pin: [0.3, 0.3, KB + 3.84],
-    t: 'Closes the end of the knob. The two holes take a pin tool for removing it.',
+    t: 'A bright brushed-silver end cap with a polished chamfered rim that closes the knob. The two recessed holes take a pin tool for removal.',
   });
-  mesh(g, latheZ(curve([[KB + 3.72, 0.58], [KB + 3.78, 0.56], [KB + 3.83, 0.42], [KB + 3.85, 0.2], [KB + 3.85, 0]], 30), 96), MAT.dark());
-  mesh(g, cylZ(0.06, KB + 3.8, KB + 3.86, 20), MAT.black(), [0.26, 0, 0]);
-  mesh(g, cylZ(0.06, KB + 3.8, KB + 3.86, 20), MAT.black(), [-0.26, 0, 0]);
+  // Bright brushed silver end cap with shiny chrome chamfered outer rim & two crisp recessed pin holes (matching step_47 & step_8)
+  mesh(g, latheZ(curve([[KB + 3.72, 0.58], [KB + 3.78, 0.56], [KB + 3.83, 0.44], [KB + 3.855, 0.22], [KB + 3.86, 0]], 32), 96), MAT.silver());
+  mesh(g, torusZ(0.55, 0.032, KB + 3.77), MAT.chrome());
+  mesh(g, cylZ(0.058, KB + 3.80, KB + 3.865, 24), MAT.black(), [0.26, 0, 0]);
+  mesh(g, cylZ(0.058, KB + 3.80, KB + 3.865, 24), MAT.black(), [-0.26, 0, 0]);
+  mesh(g, torusZ(0.064, 0.012, KB + 3.852), MAT.chrome(), [0.26, 0, 0]);
+  mesh(g, torusZ(0.064, 0.012, KB + 3.852), MAT.chrome(), [-0.26, 0, 0]);
 
   /* --- Explode axes & finalization --------------------------------------- */
   const axes = new T.Group();
@@ -808,6 +1097,7 @@ export function buildEmeraldasAir(scene) {
 
   return {
     root,
+    ghostGroup,
     osc,
     rotorSpin,
     handleSpin,
