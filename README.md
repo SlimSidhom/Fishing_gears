@@ -2,7 +2,7 @@
 
 Interactive 3D viewers for fishing gear.
 
-**Live viewer:** https://slimsidhom.github.io/Fishing_gears/
+**Live viewer:** https://emeraldas-air.slimsidhom.workers.dev/ (mirror: https://slimsidhom.github.io/Fishing_gears/)
 
 ## Model reference
 

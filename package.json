@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Interactive 3D viewers and physics simulations for fishing gear",
   "scripts": {
+    "build": "node scripts/build-dist.mjs",
     "test": "node --test"
   },
   "engines": {

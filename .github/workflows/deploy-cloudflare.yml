@@ -1,0 +1,74 @@
+name: Deploy to Cloudflare
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-cloudflare-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CF_SEND_TELEMETRY: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Run tests
+        run: npm test
+
+      - name: Stage static assets
+        run: npm run build
+
+      - name: Install Cloudflare CLI (cf)
+        run: npm install --no-save --no-audit --no-fund cf
+
+      - name: Validate Cloudflare deployment (dry run)
+        run: npx cf deploy ./dist --message "Dry run ${GITHUB_SHA::7}" --dry-run
+
+      - name: Deploy to Cloudflare Workers
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN secret is not set yet — dry run passed, live deploy skipped."
+            {
+              echo "### Cloudflare auto-deploy almost ready"
+              echo ""
+              echo "Dry-run validation passed for \`emeraldas-air\`, but \`CLOUDFLARE_API_TOKEN\` is not configured in repository secrets yet."
+              echo ""
+              echo "1. Create a scoped API token (**Edit Cloudflare Workers** template): https://dash.cloudflare.com/profile/api-tokens"
+              echo "2. Add it as \`CLOUDFLARE_API_TOKEN\` in **Settings -> Secrets and variables -> Actions**."
+              echo "3. Re-run this workflow (or push to \`main\`) to deploy automatically to https://emeraldas-air.slimsidhom.workers.dev/."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::CLOUDFLARE_ACCOUNT_ID secret is missing."
+            exit 1
+          fi
+
+          npx cf deploy ./dist --message "Deploy ${GITHUB_SHA::7} from ${GITHUB_REF_NAME}"
+
+          {
+            echo "### Deployed to Cloudflare Workers"
+            echo ""
+            echo "- **Worker:** \`emeraldas-air\`"
+            echo "- **Commit:** \`${GITHUB_SHA::7}\`"
+            echo "- **Live URL:** https://emeraldas-air.slimsidhom.workers.dev/"
+          } >> "$GITHUB_STEP_SUMMARY"
