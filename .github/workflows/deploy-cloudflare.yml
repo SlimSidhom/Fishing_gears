@@ -20,9 +20,9 @@ jobs:
     env:
       CF_SEND_TELEMETRY: "false"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
 
@@ -36,7 +36,22 @@ jobs:
         run: npm install --no-save --no-audit --no-fund cf
 
       - name: Validate Cloudflare deployment (dry run)
-        run: npx cf deploy ./dist --message "Dry run ${GITHUB_SHA::7}" --dry-run
+        run: |
+          npx cf deploy ./dist --message "Dry run ${GITHUB_SHA::7}" --dry-run
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const dir = ".cloudflare/output/v1/workers/default";
+            const files = fs.readdirSync(dir);
+            console.log("Build Output files:", files);
+            const configFile = files.find((f) => f.endsWith(".json"));
+            if (!configFile) throw new Error("No JSON config found in " + dir);
+            const workerCfg = JSON.parse(fs.readFileSync(path.join(dir, configFile), "utf8"));
+            console.log("Worker Build Output:", JSON.stringify(workerCfg, null, 2));
+            if (workerCfg.name !== "emeraldas-air") {
+              throw new Error("Expected worker name emeraldas-air, got " + JSON.stringify(workerCfg.name));
+            }
+          '
 
       - name: Deploy to Cloudflare Workers
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
