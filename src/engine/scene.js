@@ -21,7 +21,7 @@ export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
   renderer.localClippingEnabled = true;
 
   const scene = new T.Scene();
-  const camera = new T.PerspectiveCamera(30, 1, 0.1, 1500);
+  const camera = new T.PerspectiveCamera(30, 1, 0.1, 16000);
 
   // Studio photography environment (crisp specular light strips, negative fill, subtle emerald-cool bounce & warm rim)
   (function buildEnvironment() {
@@ -154,7 +154,7 @@ export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
   const goal = { target: new T.Vector3(), r: 30, theta: 2.84, phi: 1.44 };
   const home = { target: new T.Vector3(), r: 30, theta: 2.84, phi: 1.44 };
   const R_MIN = 1.2;
-  const R_MAX = 480;
+  const R_MAX = 5000;
   const view = { w: 1, h: 1, offX: 0, offY: 0, fx: 1, fy: 1 };
   const box = new T.Box3();
   const sph = new T.Sphere();

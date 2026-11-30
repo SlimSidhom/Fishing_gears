@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { advanceDrag, dragLimit } from './physics/reel-physics.js';
 import {
+  FIGHT_UNITS_PER_M,
   WRAP_EPSILON,
   castReleaseStep,
   clearWrapState,
@@ -309,18 +310,52 @@ function initViewer(ctx) {
   const GUIDE = new T.Vector3(GUIDE_X, GUIDE_Y, 0);
   const fishAttach = new T.Vector3();
   const pMid = new T.Vector3();
+  const pSplit = new T.Vector3();
 
-  function piece(k, a, b, m) {
+  function piece(k, a, b, m, radius = 0.035) {
+    if (k >= pieces.length) return;
     const p = pieces[k];
     const c = BRAID[sectionOf(m)];
     p.visible = true;
-    placeSeg(p, a, b, 0.035);
+    placeSeg(p, a, b, radius);
     p.material.color.setHex(c);
-    p.material.emissive.setHex(c).multiplyScalar(0.18);
+    p.material.emissive.setHex(c).multiplyScalar(0.22);
   }
 
-  function drawLine(pts) {
+  function drawLine(pts, freeLineStartIdx = -1) {
     let used = 0;
+    const isFightDemo = state.demo && freeLineStartIdx >= 0;
+    const rodRadius = isFightDemo ? Math.max(0.038, Math.min(0.11, cur.r * 0.00018)) : 0.035;
+    const freeRadius = isFightDemo ? Math.max(0.042, Math.min(0.32, cur.r * 0.00055)) : 0.035;
+
+    if (isFightDemo) {
+      let accM = LINE.m;
+      for (let k = 0; k < pts.length - 1 && used < pieces.length; k++) {
+        const a = pts[k];
+        const b = pts[k + 1];
+        const segUnits = a.distanceTo(b);
+        const rSeg = k >= freeLineStartIdx ? freeRadius : rodRadius;
+        const segM = segUnits / FIGHT_UNITS_PER_M;
+        let remainA = a;
+        let mCursor = accM;
+        const mEnd = accM + segM;
+        let nextBoundary = (Math.floor(mCursor / SECTION) + 1) * SECTION;
+        while (nextBoundary < mEnd - 1e-4 && used + 1 < pieces.length) {
+          const frac = (nextBoundary - mCursor) / Math.max(1e-6, mEnd - mCursor);
+          pMid.copy(remainA).lerp(b, frac);
+          piece(used++, remainA, pMid, mCursor, rSeg);
+          pSplit.copy(pMid);
+          remainA = pSplit;
+          mCursor = nextBoundary + 0.001;
+          nextBoundary += SECTION;
+        }
+        piece(used++, remainA, b, mCursor, rSeg);
+        accM = mEnd;
+      }
+      for (; used < pieces.length; used++) pieces[used].visible = false;
+      return;
+    }
+
     const next = (Math.floor(LINE.m / SECTION) + 1) * SECTION;
     const edgeCm = (next - LINE.m) * 100;
     let acc = 0;
@@ -397,8 +432,8 @@ function initViewer(ctx) {
   const DRAG = {
     kg: 1.0,
     fish: 'bigsquid',
-    startDist: 15,
-    fishDist: 15,
+    startDist: 10,
+    fishDist: 10,
     run: false,
     t: 0,
     omega: 0,
@@ -687,7 +722,7 @@ function initViewer(ctx) {
       `<p class="lead">${esc(i18n.t('dragLead'))}</p>` +
       `<div class="dg-set"><label for="drag-kg">${esc(i18n.t('dragLabel'))}</label><input id="drag-kg" type="range" min="0.2" max="10" step="0.1" value="${DRAG.kg}" aria-describedby="dg-fill-hint"><output id="drag-out" for="drag-kg"></output></div>` +
       `<p class="dg-hint" id="dg-fill-hint">${esc(i18n.t('dragFillHint'))}</p>` +
-      `<div class="dg-dist"><label for="drag-dist">${esc(i18n.t('dragHookedDistance'))}</label><input id="drag-dist" type="range" min="5" max="50" step="1" value="${DRAG.startDist}"><output id="drag-dist-out" for="drag-dist">${DRAG.startDist} m</output></div>` +
+      `<div class="dg-dist"><label for="drag-dist">${esc(i18n.t('dragHookedDistance'))}</label><input id="drag-dist" type="range" min="2" max="50" step="1" value="${DRAG.startDist}"><output id="drag-dist-out" for="drag-dist">${DRAG.startDist} m</output></div>` +
       `<label class="dg-fill">${esc(i18n.t('dragStartingFill'))}<select id="dg-fill">` + [
         ['current', i18n.t('dragFillCurrent', { m: DRAG.entryFill.toFixed(1) })], ['30', '30 m'], ['150', '150 m'], ['200', '200 m'],
       ].map((fill) => `<option value="${fill[0]}"${DRAG.fillChoice === fill[0] ? ' selected' : ''}>${esc(fill[1])}</option>`).join('') +
@@ -1543,7 +1578,9 @@ function initViewer(ctx) {
     stopDemoReel();
     setBail(false);
     soundCtx();
-    const shouldResetFill = DRAG.fishDist <= 0.6 || LINE.m <= 0.5 || DRAG.status === 'Line exhausted';
+    // ALWAYS resume pushing from wherever the fish stopped (even if reeled right up to boatside!).
+    // Only reset spool fill & starting distance if the spool was completely emptied.
+    const shouldResetFill = LINE.m <= 0.05 || DRAG.status === 'Line exhausted';
     if (shouldResetFill) {
       restoreDragFill();
     } else {
@@ -1644,7 +1681,7 @@ function initViewer(ctx) {
       updateDragReadouts();
       drawDragChart();
     } else if (e.target.id === 'drag-dist') {
-      DRAG.startDist = Math.max(5, Math.min(50, Math.round(+e.target.value)));
+      DRAG.startDist = Math.max(2, Math.min(50, Math.round(+e.target.value)));
       stopDemoReel();
       setSpin(false);
       restoreDragFill();
@@ -1695,7 +1732,7 @@ function initViewer(ctx) {
     DRAG.fishDist = stepFightDistance(DRAG.fishDist, moved.paid, effectiveRetrieved);
     const turn = moved.paid / ((radius + packRadius() / 100) / 2);
     const exhausted = LINE.m <= 1e-8 && (moved.gain < 0 || moved.retrieved === 0);
-    const landedClose = DRAG.fishDist <= LANDED_DIST_M;
+    const landedClose = effectiveRetrieved > 0 && DRAG.fishDist <= LANDED_DIST_M;
     DRAG.omega = (exhausted || landedClose) ? 0 : motion.omega;
     DRAG.v = moved.paid / dt;
     DRAG.out += moved.paid;
@@ -1713,7 +1750,7 @@ function initViewer(ctx) {
     if (exhausted || landedClose || (DRAG.t >= f.end && DRAG.omega === 0)) {
       DRAG.run = false;
       DRAG.v = 0;
-      stopDemoReel();
+      if (exhausted || landedClose) stopDemoReel();
       setSpin(false);
       stopDrag(exhausted || landedClose);
       DRAG.verdict = evaluateFightVerdict({
@@ -2024,6 +2061,8 @@ function initViewer(ctx) {
     let n = 0;
     let tagStart;
     let tagSpanLimit = TAG_SPAN;
+    let freeLineStartIdx = -1;
+    let demoWideTags = false;
     const open = !state.bailCaptured;
     const tangentOffset = Math.acos(Math.min(1, rp / RY));
     const pt = (x, y, z) => LP[n++].set(x, y, z);
@@ -2062,6 +2101,7 @@ function initViewer(ctx) {
           pt(gp.x, gp.y, gp.z);
         }
         const tipIdx = n - 1;
+        freeLineStartIdx = tipIdx;
         const tipX = LP[tipIdx].x;
         const tipY = LP[tipIdx].y;
         const tipZ = LP[tipIdx].z;
@@ -2111,7 +2151,8 @@ function initViewer(ctx) {
         }
         if (DRAG.view !== 'reel' && DRAG.view !== 'inside') {
           tagStart = tipIdx;
-          tagSpanLimit = 45;
+          tagSpanLimit = 260;
+          demoWideTags = true;
         }
       } else {
         pt(GUIDE.x, GUIDE.y, GUIDE.z);
@@ -2138,10 +2179,11 @@ function initViewer(ctx) {
       }
     }
 
-    drawLine(LP.slice(0, n));
+    drawLine(LP.slice(0, n), freeLineStartIdx);
     let len = 0;
     for (let k = tagStart; k + 1 < n && len < tagSpanLimit; k++) len += LP[k].distanceTo(LP[k + 1]);
     len = Math.min(tagSpanLimit, len);
+    const tagSizeBoost = demoWideTags ? Math.max(1, Math.min(4.2, cur.r / 95)) : 1;
     for (let k = 0; k < TAGS; k++) {
       const tg = tags[k];
       const f = (((k + LINE.phase) % TAGS) + TAGS) % TAGS / TAGS;
@@ -2158,7 +2200,7 @@ function initViewer(ctx) {
       tg.position.copy(LP[j]).lerp(LP[j + 1], span > 0 ? left / span : 0);
       vOut.subVectors(LP[j + 1], LP[j]).normalize();
       tg.quaternion.setFromUnitVectors(yAxis, LINE.velocity < 0 ? vOut : vOut.negate());
-      const sc = Math.max(0.001, Math.min(1, f * TAGS * 0.8, (1 - f) * TAGS * 0.8));
+      const sc = Math.max(0.001, Math.min(1, f * TAGS * 0.8, (1 - f) * TAGS * 0.8)) * tagSizeBoost;
       tg.scale.setScalar(sc);
     }
   }
@@ -2265,6 +2307,15 @@ function initViewer(ctx) {
       });
       if (DRAG.view === 'fish' && !cameraUserPanned && !drag && pointers.size === 0) {
         applyMarineFraming('fish', true);
+      } else if (DRAG.view === 'fight' && !cameraUserFree && !drag && pointers.size === 0) {
+        // Keep Fight view camera rock-steady so you watch the fish bolt across the water!
+        // Only widen gently if the fish approaches the right edge of the visible canvas (accounting for side panel offset).
+        fishWorldTmp.set(fishPosTmp.x, fishPosTmp.y, -fishPosTmp.z).project(camera);
+        const screenX = (fishWorldTmp.x * 0.5 + 0.5) * view.w;
+        const visibleRightPx = Math.max(200, view.w - 2 * view.offX);
+        if (screenX > visibleRightPx - 85 || screenX < 36) {
+          applyMarineFraming('fight', false);
+        }
       }
       const bendChanged = Math.abs(Math.round(rod.getBendAngleDeg()) - lastDisplayedBend) >= 1;
       if ((DRAG.run || DRAG.v || state.demoReeling || bendChanged) && now - DRAG.lastDraw > 40) {

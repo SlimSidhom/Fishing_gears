@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  FIGHT_BOATSIDE_M,
+  FIGHT_BOATSIDE_X,
+  FIGHT_UNITS_PER_M,
   castReleaseStep,
   clearWrapState,
   createWrapState,
+  fightDistanceToX,
   packRadius,
   pickupPerTurnCm,
   recordWraps,
@@ -115,4 +119,27 @@ test('stepFightDistance grows on drag payout, holds when idle, and shrinks only 
 
   // Clamps cleanly at 0 m boatside
   assert.equal(stepFightDistance(0.4, 0, 1.2), 0);
+});
+
+test('fightDistanceToX moves the fish linearly by the exact braid length paid out or reeled in', () => {
+  assert.equal(fightDistanceToX(FIGHT_BOATSIDE_M), FIGHT_BOATSIDE_X);
+  assert.equal(fightDistanceToX(0), FIGHT_BOATSIDE_X);
+
+  // Every metre paid out or reeled in maps strictly to FIGHT_UNITS_PER_M scene units
+  const x10 = fightDistanceToX(10);
+  const x15 = fightDistanceToX(15);
+  const x7 = fightDistanceToX(7);
+  assert(Math.abs((x15 - x10) - 5 * FIGHT_UNITS_PER_M) < 1e-12);
+  assert(Math.abs((x10 - x7) - 3 * FIGHT_UNITS_PER_M) < 1e-12);
+
+  // Multi-surge + Hold-to-Reel sequence: second surge pushes strictly from where reeling stopped
+  let dist = 10;
+  dist = stepFightDistance(dist, 4.5, 0);    // 1st pull: +4.5 m -> 14.5 m
+  assert(Math.abs(dist - 14.5) < 1e-12);
+  dist = stepFightDistance(dist, 0, 8.0);    // Hold-to-Reel: -8.0 m -> 6.5 m
+  assert(Math.abs(dist - 6.5) < 1e-12);
+  const xAfterReel = fightDistanceToX(dist);
+  dist = stepFightDistance(dist, 3.0, 0);    // 2nd pull starts from 6.5 m -> 9.5 m
+  assert(Math.abs(dist - 9.5) < 1e-12);
+  assert(Math.abs((fightDistanceToX(dist) - xAfterReel) - 3.0 * FIGHT_UNITS_PER_M) < 1e-12);
 });
