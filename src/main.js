@@ -14,6 +14,14 @@ import {
   stepFightDistance,
   stepLineInventory,
 } from './physics/kinematics.js';
+import {
+  LANDED_DIST_M,
+  beginFightSurge,
+  createFightChallenge,
+  enterFightRest,
+  resetFightChallenge,
+  stepFightChallenge,
+} from './physics/fight-challenge.js';
 import { createSceneContext } from './engine/scene.js';
 import { createAudioEngine } from './engine/audio.js';
 import {
@@ -80,6 +88,16 @@ const popPartsBarEl = document.getElementById('pop-parts-bar');
 const badgeGridEl = document.getElementById('badge-grid');
 const dockEl = document.getElementById('dock');
 const toastEl = document.getElementById('toast');
+const dangerVignetteEl = document.getElementById('danger-vignette');
+const fightHudPillEl = document.getElementById('fight-hud-pill');
+const fightOverlayEl = document.getElementById('fight-overlay');
+const foKicker = document.getElementById('fo-kicker');
+const foTitle = document.getElementById('fo-title');
+const foReason = document.getElementById('fo-reason');
+const foStats = document.getElementById('fo-stats');
+const foTip = document.getElementById('fo-tip');
+const foRetry = document.getElementById('fo-retry');
+const foDismiss = document.getElementById('fo-dismiss');
 const reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 drawDepthChart(document.getElementById('chart'));
@@ -427,7 +445,8 @@ function initViewer(ctx) {
   let cameraUserFree = false;
   let cameraUserPanned = false;
   let lastDisplayedBend = -1;
-  const LANDED_DIST_M = 0.5;
+  let overlayDismissed = false;
+  const CHALLENGE = createFightChallenge();
 
   const DRAG = {
     kg: 1.0,
@@ -609,7 +628,20 @@ function initViewer(ctx) {
       if (b) b.setAttribute('aria-pressed', String(on));
     },
   });
-  const { SND, soundCtx, makeSounds, bailSound, dragSound, stopDrag, setSound, soundIdle, dragMix } = audio;
+  const {
+    SND,
+    soundCtx,
+    makeSounds,
+    bailSound,
+    dragSound,
+    stopDrag,
+    setSound,
+    soundIdle,
+    dragMix,
+    playWarningTick,
+    playEscapeSound,
+    playVictorySound,
+  } = audio;
   document.getElementById('btn-sound').setAttribute('aria-pressed', String(SND.on));
   document.getElementById('btn-sound').addEventListener('click', () => setSound(!SND.on));
 
@@ -730,7 +762,7 @@ function initViewer(ctx) {
       `<div class="dg-fish" role="group" aria-label="${esc(i18n.t('dragFishGroupAria'))}">` + Object.keys(FISH).map((k) =>
         `<button type="button" class="btn" data-fish="${k}" aria-pressed="${k === DRAG.fish}">${esc(i18n.fishName(k))}</button>`
       ).join('') + '</div>' +
-      `<div class="dg-actions"><button type="button" class="btn" data-dg="go" style="grid-column:1/-1">${esc(i18n.t('dragFishPulls'))}</button>` +
+      `<div class="dg-actions"><button type="button" class="btn" data-dg="go" style="grid-column:1/-1">${esc(CHALLENGE.active && !CHALLENGE.outcome ? i18n.t('dragNextSurge') : i18n.t('dragStartFight'))}</button>` +
       `<button type="button" class="btn dg-reel-hold${reeling ? ' is-reeling' : ''}" data-dg="reel-hold" aria-pressed="${reeling}" title="${esc(i18n.t('dragHoldToReelHint'))}">${esc(reeling ? i18n.t('dragReeling') : i18n.t('dragHoldToReel'))}</button>` +
       `<button type="button" class="btn" data-dg="sound" aria-pressed="${SND.on}">${esc(i18n.t('btnSound'))}</button>` +
       `<button type="button" class="btn" data-dg="look" aria-pressed="${DRAG.look}">${esc(i18n.t('dragLookInside'))}</button></div>` +
@@ -744,6 +776,9 @@ function initViewer(ctx) {
       '<div class="dg-meter" id="dg-meter" data-level="calm">' +
       `<div class="dg-meter-head"><span class="dg-meter-label" id="dg-meter-label">${esc(i18n.t('tensionReady'))}</span><span class="dg-meter-pct" id="dg-meter-pct">0%</span></div>` +
       '<div class="dg-meter-track"><div class="dg-meter-bar" id="dg-meter-bar" data-level="calm" style="width:0%"></div></div></div>' +
+      '<div class="dg-stress" id="dg-stress" data-level="safe">' +
+      `<div class="dg-stress-head"><span class="dg-stress-label" id="dg-stress-label">${esc(i18n.t('dragStressLabel'))}</span><span class="dg-stress-val" id="dg-stress-val">${esc(i18n.t('dragStressSafe'))} · 0%</span></div>` +
+      '<div class="dg-stress-track"><div class="dg-stress-bar" id="dg-stress-bar" style="width:0%"></div></div></div>' +
       '<div class="dg-verdict" id="dg-verdict" hidden></div>' +
       `<div class="dg-read four"><div><span id="dg-pull-l">${esc(i18n.t('dragPullLabel'))}</span><b id="dg-pull">–</b></div>` +
       `<div><span>${esc(i18n.t('dragSpoolLabel'))}</span><b id="dg-status" class="st">${esc(i18n.dragStatusLabel(DRAG.status))}</b></div>` +
@@ -910,6 +945,8 @@ function initViewer(ctx) {
     syncPlaygroundUI();
     pack.userData.sec = -1;
     renderDetail();
+    renderFightOverlay();
+    syncFightHudAndDanger();
     updateLine();
     resizeSoon();
   }
@@ -1085,7 +1122,7 @@ function initViewer(ctx) {
     }
     if (DRAG.run && state.bailCaptured) return dragStep(dt, retrieveM);
     if (state.demo && state.bailCaptured && retrieveM > 0) {
-      if (DRAG.fishDist <= LANDED_DIST_M) return applyLineMotion(0, 0, dt);
+      if (CHALLENGE.outcome || DRAG.fishDist <= LANDED_DIST_M) return applyLineMotion(0, 0, dt);
       const cappedRetrieve = Math.min(retrieveM, DRAG.fishDist);
       const moved = applyLineMotion(cappedRetrieve, 0, dt);
       const effectiveRetrieved = LINE.m >= LINE.cap - 1e-6
@@ -1095,26 +1132,7 @@ function initViewer(ctx) {
       DRAG.retrieved += effectiveRetrieved;
       DRAG.net -= effectiveRetrieved;
       if (DRAG.fishDist <= LANDED_DIST_M) {
-        stopDemoReel();
-        setSpin(false);
-        DRAG.status = 'Landed';
-        const refPeak = DRAG.peak > 0 ? DRAG.peak : (DRAG.fish === 'bass' ? 1.15 : DRAG.fish === 'bigsquid' ? 0.75 : 0.45);
-        DRAG.verdict = evaluateFightVerdict({
-          species: DRAG.fish,
-          peakPull: refPeak,
-          dragSetting: DRAG.kg,
-          netOut: DRAG.net,
-          grossOut: DRAG.out,
-          status: DRAG.status,
-          fishDistM: DRAG.fishDist,
-        });
-        const rec = playground.recordCatch(DRAG.verdict);
-        syncPlaygroundUI();
-        if (rec.badge) showToast(rec.badge);
-        const vc = i18n.verdictCopy(DRAG.verdict);
-        say(`${vc.title} ${dragSummary()}`);
-        updateDragReadouts();
-        drawDragChart();
+        handleFightWin();
       }
       return moved;
     }
@@ -1431,18 +1449,25 @@ function initViewer(ctx) {
   function syncReelHoldButton() {
     const btn = detail.querySelector('[data-dg="reel-hold"]');
     if (!btn) return;
-    const active = state.demo && state.demoReeling;
+    const active = state.demo && state.demoReeling && !CHALLENGE.outcome;
     btn.classList.toggle('is-reeling', active);
     btn.setAttribute('aria-pressed', String(active));
     btn.textContent = active ? i18n.t('dragReeling') : i18n.t('dragHoldToReel');
-    btn.disabled = !isAssembled() || DRAG.fishDist <= LANDED_DIST_M;
+    btn.disabled = !isAssembled() || !!CHALLENGE.outcome || DRAG.fishDist <= LANDED_DIST_M;
   }
 
   function startDemoReel() {
-    if (!state.demo || !isAssembled() || DRAG.fishDist <= LANDED_DIST_M) return;
+    if (!state.demo || !isAssembled() || CHALLENGE.outcome || DRAG.fishDist <= LANDED_DIST_M) return;
     cancelStep();
     stopCast();
     if (state.bailTarget) setBail(false);
+    // Reeling wakes up an idle hooked fish so it fights back rather than giving an unchallenged catch
+    if (!CHALLENGE.active) {
+      CHALLENGE.active = true;
+      CHALLENGE.phase = 'rest';
+      CHALLENGE.phaseTimer = 1.8;
+      CHALLENGE.maxDistM = Math.max(CHALLENGE.maxDistM, DRAG.fishDist);
+    }
     state.demoReeling = true;
     syncReelHoldButton();
   }
@@ -1455,6 +1480,169 @@ function initViewer(ctx) {
     }
     state.demoReeling = false;
     syncReelHoldButton();
+  }
+
+  function renderFightOverlay() {
+    if (!fightOverlayEl) return;
+    if (!state.demo || !CHALLENGE.outcome || overlayDismissed) {
+      fightOverlayEl.hidden = true;
+      return;
+    }
+    const isEscaped = CHALLENGE.outcome === 'escaped';
+    const isSquid = DRAG.fish === 'squid' || DRAG.fish === 'bigsquid';
+    fightOverlayEl.dataset.outcome = CHALLENGE.outcome;
+
+    if (isEscaped) {
+      foKicker.textContent = i18n.t('overlayEscapedKicker');
+      foTitle.textContent = i18n.t('overlayEscapedTitle');
+      if (CHALLENGE.failReason === 'spooled') {
+        foReason.textContent = i18n.t('failSpooled');
+        foTip.textContent = i18n.t('tipSpooled');
+      } else if (CHALLENGE.failReason === 'reeled-against-push') {
+        foReason.textContent = i18n.t('failReeledPush');
+        foTip.textContent = i18n.t('tipReeledPush');
+      } else {
+        foReason.textContent = i18n.t(isSquid ? 'failDragTightSquid' : 'failDragTightBass');
+        foTip.textContent = i18n.t(isSquid ? 'tipDragTightSquid' : 'tipDragTightBass');
+      }
+      foRetry.textContent = i18n.t('overlayRetry');
+    } else {
+      foKicker.textContent = i18n.t('overlayWonKicker');
+      foTitle.textContent = i18n.t('overlayWonTitle');
+      foReason.textContent = i18n.t('overlayWonReason', { species: i18n.fishName(DRAG.fish).toLowerCase() });
+      foTip.textContent = i18n.t('overlayWonTip');
+      foRetry.textContent = i18n.t('overlayFightAgain');
+    }
+    foDismiss.textContent = i18n.t('overlayInspect');
+
+    const peakVal = Math.max(CHALLENGE.peakPull, DRAG.peak, DRAG.fish === 'bass' ? 1.15 : DRAG.fish === 'bigsquid' ? 0.75 : 0.45);
+    const maxDistVal = Math.max(CHALLENGE.maxDistM, DRAG.fishDist, DRAG.startDist);
+    const timeVal = Math.max(0.1, CHALLENGE.fightElapsed || DRAG.t);
+    foStats.innerHTML =
+      `<div><span>${esc(i18n.t('overlayStatPeak'))}</span><b>${peakVal.toFixed(1)} kgf</b></div>` +
+      `<div><span>${esc(i18n.t('overlayStatMaxDist'))}</span><b>${maxDistVal.toFixed(1)} m</b></div>` +
+      `<div><span>${esc(i18n.t('overlayStatTime'))}</span><b>${timeVal.toFixed(1)} s</b></div>`;
+
+    fightOverlayEl.hidden = false;
+  }
+
+  function syncFightHudAndDanger() {
+    if (!state.demo || CHALLENGE.outcome) {
+      if (fightHudPillEl) fightHudPillEl.hidden = true;
+      if (dangerVignetteEl) {
+        dangerVignetteEl.style.opacity = '0';
+        dangerVignetteEl.classList.remove('is-critical');
+      }
+      return;
+    }
+
+    if (dangerVignetteEl) {
+      const alpha = CHALLENGE.stress > 38 ? Math.min(1, (CHALLENGE.stress - 38) / 56) : 0;
+      dangerVignetteEl.style.opacity = alpha.toFixed(2);
+      dangerVignetteEl.classList.toggle('is-critical', CHALLENGE.stress >= 72);
+    }
+
+    if (fightHudPillEl) {
+      const code = CHALLENGE.warningCode;
+      if (!code) {
+        fightHudPillEl.hidden = true;
+      } else {
+        const MAP = {
+          'stop-reeling': { key: 'hudStopReeling', tone: 'danger' },
+          'drag-tight': { key: 'hudDragTight', tone: 'danger' },
+          'low-spool': { key: 'hudLowSpool', tone: 'danger' },
+          telegraph: { key: 'hudTelegraph', tone: 'warn' },
+          'reel-now': { key: 'hudReelNow', tone: 'rest' },
+          'hold-drag': { key: 'hudHoldDrag', tone: 'surge' },
+        };
+        const cfg = MAP[code];
+        if (cfg) {
+          fightHudPillEl.textContent = i18n.t(cfg.key);
+          fightHudPillEl.dataset.tone = cfg.tone;
+          fightHudPillEl.hidden = false;
+        } else {
+          fightHudPillEl.hidden = true;
+        }
+      }
+    }
+  }
+
+  function handleFightEscape() {
+    if (CHALLENGE.outcome !== 'escaped') {
+      CHALLENGE.outcome = 'escaped';
+      CHALLENGE.phase = 'escaped';
+    }
+    DRAG.run = false;
+    DRAG.omega = 0;
+    DRAG.v = 0;
+    DRAG.pull = 0;
+    DRAG.status = CHALLENGE.failReason === 'spooled' ? 'Line exhausted' : 'Escaped';
+    stopDemoReel();
+    setSpin(false);
+    stopDrag(true);
+    overlayDismissed = false;
+    playEscapeSound();
+    renderFightOverlay();
+    syncFightHudAndDanger();
+    say(`${i18n.t('overlayEscapedTitle')}. ${foReason ? foReason.textContent : ''}`);
+    updateDragReadouts();
+    drawDragChart();
+  }
+
+  function handleFightWin() {
+    if (CHALLENGE.outcome) return;
+    CHALLENGE.outcome = 'won';
+    CHALLENGE.phase = 'won';
+    CHALLENGE.failReason = null;
+    CHALLENGE.stress = Math.min(CHALLENGE.stress, 15);
+    CHALLENGE.stressRate = 0;
+    CHALLENGE.warningCode = null;
+    DRAG.run = false;
+    DRAG.omega = 0;
+    DRAG.v = 0;
+    DRAG.pull = 0;
+    DRAG.status = 'Landed';
+    stopDemoReel();
+    setSpin(false);
+    stopDrag(true);
+    overlayDismissed = false;
+    const refPeak = Math.max(CHALLENGE.peakPull, DRAG.peak) || (DRAG.fish === 'bass' ? 1.15 : DRAG.fish === 'bigsquid' ? 0.75 : 0.45);
+    DRAG.verdict = evaluateFightVerdict({
+      species: DRAG.fish,
+      peakPull: refPeak,
+      dragSetting: DRAG.kg,
+      netOut: DRAG.net,
+      grossOut: DRAG.out,
+      status: DRAG.status,
+      fishDistM: DRAG.fishDist,
+    });
+    const rec = playground.recordCatch(DRAG.verdict);
+    syncPlaygroundUI();
+    if (rec.badge) showToast(rec.badge);
+    playVictorySound();
+    renderFightOverlay();
+    syncFightHudAndDanger();
+    const vc = i18n.verdictCopy(DRAG.verdict);
+    say(`${vc.title} ${dragSummary()}`);
+    updateDragReadouts();
+    drawDragChart();
+  }
+
+  if (foRetry) {
+    foRetry.addEventListener('click', () => {
+      overlayDismissed = false;
+      restoreDragFill();
+      if (!cameraUserFree && (DRAG.view === 'fight' || DRAG.view === 'fish')) {
+        applyMarineFraming(DRAG.view, false);
+      }
+      startRun();
+    });
+  }
+  if (foDismiss) {
+    foDismiss.addEventListener('click', () => {
+      overlayDismissed = true;
+      renderFightOverlay();
+    });
   }
 
   function syncMarineImmediate() {
@@ -1471,13 +1659,15 @@ function initViewer(ctx) {
       startDistM: DRAG.startDist,
       reeling: state.demoReeling,
       running: DRAG.run,
+      escaped: CHALLENGE.outcome === 'escaped',
+      escapeElapsed: CHALLENGE.escapeElapsed,
       rodTipPos: rodTipTmp,
     });
     marine.getCreaturePosition(fishPosTmp);
     rod.update({
       dt: 0,
       elapsed: performance.now() / 1000,
-      pullKgf: DRAG.run ? DRAG.pull : (DRAG.fishDist > LANDED_DIST_M ? 0.08 : 0),
+      pullKgf: CHALLENGE.outcome === 'escaped' ? 0 : (DRAG.run ? DRAG.pull : (DRAG.fishDist > LANDED_DIST_M ? 0.08 : 0)),
       slipSpeedMs: DRAG.v,
       fishPos: fishPosTmp,
     });
@@ -1504,6 +1694,8 @@ function initViewer(ctx) {
       DRAG.entryFill = LINE.m;
       DRAG.fillChoice = 'current';
       DRAG.fishDist = DRAG.startDist;
+      overlayDismissed = false;
+      resetFightChallenge(CHALLENGE, DRAG.startDist);
       resetDragRun();
       explodeInput.value = 0;
       state.explode = 0;
@@ -1519,6 +1711,10 @@ function initViewer(ctx) {
       setDockActive('fight');
     } else {
       cancelDragRun();
+      overlayDismissed = false;
+      resetFightChallenge(CHALLENGE, DRAG.startDist);
+      renderFightOverlay();
+      syncFightHudAndDanger();
       if (DRAG.look) {
         DRAG.look = false;
         setCutAmount(0);
@@ -1527,6 +1723,8 @@ function initViewer(ctx) {
     }
     syncStudioFloor();
     renderDetail();
+    renderFightOverlay();
+    syncFightHudAndDanger();
     syncPins();
     resizeSoon();
   }
@@ -1565,11 +1763,24 @@ function initViewer(ctx) {
 
   function restoreDragFill() {
     resetDragRun();
+    overlayDismissed = false;
+    resetFightChallenge(CHALLENGE, DRAG.startDist);
     DRAG.fishDist = DRAG.startDist;
     DRAG.spool = 0;
     turnSpool();
     resetLine(DRAG.fillChoice === 'current' ? DRAG.entryFill : Number(DRAG.fillChoice));
+    renderFightOverlay();
+    syncFightHudAndDanger();
     if (state.demo) syncMarineImmediate();
+  }
+
+  function launchSurgeFromCurrentPosition() {
+    resetDragRun();
+    marine.setSpecies(DRAG.fish);
+    DRAG.run = true;
+    DRAG.status = state.bailCaptured ? 'Holding' : 'Closing bail';
+    updateDragReadouts();
+    drawDragChart();
   }
 
   function startRun() {
@@ -1578,17 +1789,20 @@ function initViewer(ctx) {
     stopDemoReel();
     setBail(false);
     soundCtx();
-    // ALWAYS resume pushing from wherever the fish stopped (even if reeled right up to boatside!).
-    // Only reset spool fill & starting distance if the spool was completely emptied.
-    const shouldResetFill = LINE.m <= 0.05 || DRAG.status === 'Line exhausted';
+    // If previous fight already ended (won or escaped) or spool is empty, start a clean rematch at startDist.
+    // Otherwise ALWAYS resume pushing strictly from wherever the fish stopped!
+    const shouldResetFill = !!CHALLENGE.outcome || LINE.m <= 0.05 || DRAG.status === 'Line exhausted';
     if (shouldResetFill) {
       restoreDragFill();
     } else {
       resetDragRun();
     }
+    beginFightSurge(CHALLENGE, DRAG.fishDist);
     marine.setSpecies(DRAG.fish);
     DRAG.run = true;
     DRAG.status = state.bailCaptured ? 'Holding' : 'Closing bail';
+    renderFightOverlay();
+    syncFightHudAndDanger();
     updateDragReadouts();
     drawDragChart();
   }
@@ -1747,26 +1961,21 @@ function initViewer(ctx) {
       say(status === 'Line exhausted' || status === 'Landed' ? statusTxt : i18n.t('dragAnnounceSpool', { status: statusTxt.toLowerCase() }));
     }
     DRAG.hist.push({ t: DRAG.t, pull: DRAG.pull, limit: motion.limit, out: DRAG.out, net: DRAG.net, slipping, status });
-    if (exhausted || landedClose || (DRAG.t >= f.end && DRAG.omega === 0)) {
+    if (exhausted) {
+      CHALLENGE.failReason = 'spooled';
+      CHALLENGE.stress = 100;
+      handleFightEscape();
+    } else if (landedClose) {
+      handleFightWin();
+    } else if (DRAG.t >= f.end && DRAG.omega === 0) {
+      // Surge survived! Fish is still out — enter calm rest window so the angler can reel it to the rod to WIN!
       DRAG.run = false;
       DRAG.v = 0;
-      if (exhausted || landedClose) stopDemoReel();
-      setSpin(false);
-      stopDrag(exhausted || landedClose);
-      DRAG.verdict = evaluateFightVerdict({
-        species: DRAG.fish,
-        peakPull: DRAG.peak,
-        dragSetting: DRAG.kg,
-        netOut: DRAG.net,
-        grossOut: DRAG.out,
-        status: DRAG.status,
-        fishDistM: DRAG.fishDist,
-      });
-      const rec = playground.recordCatch(DRAG.verdict);
-      syncPlaygroundUI();
-      if (rec.badge) showToast(rec.badge);
-      const vc = i18n.verdictCopy(DRAG.verdict);
-      say(`${vc.title} ${dragSummary()}`);
+      DRAG.pull = 0;
+      DRAG.status = 'Holding';
+      stopDrag(false);
+      enterFightRest(CHALLENGE);
+      syncFightHudAndDanger();
       updateDragReadouts();
       drawDragChart();
     } else {
@@ -1848,9 +2057,28 @@ function initViewer(ctx) {
       if (meterPct) meterPct.textContent = `${tState.pct}%`;
     }
 
+    const stressBox = document.getElementById('dg-stress');
+    const stressVal = document.getElementById('dg-stress-val');
+    const stressBar = document.getElementById('dg-stress-bar');
+    if (stressBox && stressBar) {
+      const pct = Math.round(Math.max(0, Math.min(100, CHALLENGE.stress)));
+      const level = pct >= 65 ? 'danger' : pct >= 28 ? 'warn' : 'safe';
+      stressBox.dataset.level = level;
+      stressBar.style.width = `${pct}%`;
+      if (stressVal) {
+        const tag = level === 'danger' ? i18n.t('dragStressCritical') : level === 'warn' ? i18n.t('dragStressWarn') : i18n.t('dragStressSafe');
+        stressVal.textContent = `${tag} · ${pct}%`;
+      }
+    }
+
+    const goBtn = detail.querySelector('[data-dg="go"]');
+    if (goBtn) {
+      goBtn.textContent = CHALLENGE.active && !CHALLENGE.outcome ? i18n.t('dragNextSurge') : i18n.t('dragStartFight');
+    }
+
     const verdictEl = document.getElementById('dg-verdict');
     if (verdictEl) {
-      if (DRAG.verdict && !DRAG.run) {
+      if (DRAG.verdict && !DRAG.run && CHALLENGE.outcome === 'won') {
         const vc = i18n.verdictCopy(DRAG.verdict);
         verdictEl.hidden = false;
         verdictEl.dataset.tone = DRAG.verdict.tone;
@@ -1991,11 +2219,14 @@ function initViewer(ctx) {
     }
     else if (key === 'x') setXray(!state.xray);
     else if (key === 'd') { const on = !state.demo; setDemo(on); if (!on) goHome(pickables); }
-    else if (key === 'b' && isAssembled()) { setBail(!state.bailTarget); if (state.bailTarget) { setSpin(false); stopDemoReel(); } }
+    else if (key === 'b' && isAssembled() && !state.demo) { setBail(!state.bailTarget); if (state.bailTarget) { setSpin(false); stopDemoReel(); } }
     else if (key === 't') applyTheme(currentTheme === 'dark' ? 'light' : 'dark', true);
     else if (key === 'l') applyLanguage(i18n.getLang() === 'fr' ? 'en' : 'fr', true);
     else if (key === 'r' || key === 'escape') {
-      if (badgesPop && !badgesPop.hidden) {
+      if (key === 'escape' && fightOverlayEl && !fightOverlayEl.hidden) {
+        overlayDismissed = true;
+        renderFightOverlay();
+      } else if (badgesPop && !badgesPop.hidden) {
         badgesPop.hidden = true;
         if (badgesBtn) badgesBtn.setAttribute('aria-expanded', 'false');
       } else {
@@ -2105,54 +2336,70 @@ function initViewer(ctx) {
         const tipX = LP[tipIdx].x;
         const tipY = LP[tipIdx].y;
         const tipZ = LP[tipIdx].z;
-        const fishPts = marine.getLineWaypoints();
-        const firstFishPt = fishPts[0] || marine.getAttachPoint(fishAttach);
-        const activePull = DRAG.run ? DRAG.pull : (state.demoReeling && DRAG.fishDist > LANDED_DIST_M ? 0.8 : 0.15);
-        const slackDip = Math.max(0.05, 0.85 / (1 + activePull * 2.0));
-        if (fishPts.length > 1) {
-          // Smooth two-part curve: tensioned catenary to approach point near the flank,
-          // then a continuous quadratic Bezier around the Sea Bass's outside flank to the jaw lure
-          // so there is zero sharp corner and zero body clipping.
-          const flankPt = fishPts[0];
-          const attachPt = fishPts[1];
-          const leadT = 0.80;
-          const ax = tipX + (flankPt.x - tipX) * leadT;
-          const ay = tipY + (flankPt.y - tipY) * leadT - slackDip * 4 * leadT * (1 - leadT);
-          const az = tipZ + (flankPt.z - tipZ) * leadT;
-          const segs = 14;
-          for (let k = 1; k <= segs; k++) {
-            const f = (k / segs) * leadT;
+        if (CHALLENGE.outcome === 'escaped') {
+          // Snapped / loose braid dangling & gently swaying below the flexed tip-top while the fish escapes!
+          const sway = Math.sin(performance.now() * 0.0036);
+          const looseSegs = 12;
+          for (let k = 1; k <= looseSegs; k++) {
+            const f = k / looseSegs;
             pt(
-              tipX + (flankPt.x - tipX) * f,
-              tipY + (flankPt.y - tipY) * f - slackDip * 4 * f * (1 - f),
-              tipZ + (flankPt.z - tipZ) * f
+              tipX + f * 7.5 + sway * f * f * 2.2,
+              tipY - f * 17.5 - (1 - Math.cos(f * Math.PI * 0.5)) * 2.5,
+              tipZ + Math.cos(performance.now() * 0.0028 + f * 3.0) * f * 1.4
             );
           }
-          const bendSegs = 10;
-          for (let k = 1; k <= bendSegs; k++) {
-            const u = k / bendSegs;
-            const om = 1 - u;
-            pt(
-              om * om * ax + 2 * om * u * flankPt.x + u * u * attachPt.x,
-              om * om * ay + 2 * om * u * flankPt.y + u * u * attachPt.y,
-              om * om * az + 2 * om * u * flankPt.z + u * u * attachPt.z
-            );
-          }
-        } else {
-          const segs = 18;
-          for (let k = 1; k <= segs; k++) {
-            const f = k / segs;
-            pt(
-              tipX + (firstFishPt.x - tipX) * f,
-              tipY + (firstFishPt.y - tipY) * f - slackDip * 4 * f * (1 - f),
-              tipZ + (firstFishPt.z - tipZ) * f
-            );
-          }
-        }
-        if (DRAG.view !== 'reel' && DRAG.view !== 'inside') {
           tagStart = tipIdx;
-          tagSpanLimit = 260;
-          demoWideTags = true;
+          tagSpanLimit = 0;
+        } else {
+          const fishPts = marine.getLineWaypoints();
+          const firstFishPt = fishPts[0] || marine.getAttachPoint(fishAttach);
+          const activePull = DRAG.run ? DRAG.pull : (state.demoReeling && DRAG.fishDist > LANDED_DIST_M ? 0.8 : 0.15);
+          const slackDip = Math.max(0.05, 0.85 / (1 + activePull * 2.0));
+          if (fishPts.length > 1) {
+            // Smooth two-part curve: tensioned catenary to approach point near the flank,
+            // then a continuous quadratic Bezier around the Sea Bass's outside flank to the jaw lure
+            // so there is zero sharp corner and zero body clipping.
+            const flankPt = fishPts[0];
+            const attachPt = fishPts[1];
+            const leadT = 0.80;
+            const ax = tipX + (flankPt.x - tipX) * leadT;
+            const ay = tipY + (flankPt.y - tipY) * leadT - slackDip * 4 * leadT * (1 - leadT);
+            const az = tipZ + (flankPt.z - tipZ) * leadT;
+            const segs = 14;
+            for (let k = 1; k <= segs; k++) {
+              const f = (k / segs) * leadT;
+              pt(
+                tipX + (flankPt.x - tipX) * f,
+                tipY + (flankPt.y - tipY) * f - slackDip * 4 * f * (1 - f),
+                tipZ + (flankPt.z - tipZ) * f
+              );
+            }
+            const bendSegs = 10;
+            for (let k = 1; k <= bendSegs; k++) {
+              const u = k / bendSegs;
+              const om = 1 - u;
+              pt(
+                om * om * ax + 2 * om * u * flankPt.x + u * u * attachPt.x,
+                om * om * ay + 2 * om * u * flankPt.y + u * u * attachPt.y,
+                om * om * az + 2 * om * u * flankPt.z + u * u * attachPt.z
+              );
+            }
+          } else {
+            const segs = 18;
+            for (let k = 1; k <= segs; k++) {
+              const f = k / segs;
+              pt(
+                tipX + (firstFishPt.x - tipX) * f,
+                tipY + (firstFishPt.y - tipY) * f - slackDip * 4 * f * (1 - f),
+                tipZ + (firstFishPt.z - tipZ) * f
+              );
+            }
+          }
+          if (DRAG.view !== 'reel' && DRAG.view !== 'inside') {
+            tagStart = tipIdx;
+            tagSpanLimit = 260;
+            demoWideTags = true;
+          }
         }
       } else {
         pt(GUIDE.x, GUIDE.y, GUIDE.z);
@@ -2187,7 +2434,7 @@ function initViewer(ctx) {
     for (let k = 0; k < TAGS; k++) {
       const tg = tags[k];
       const f = (((k + LINE.phase) % TAGS) + TAGS) % TAGS / TAGS;
-      tg.visible = !open || state.castRun;
+      tg.visible = (!open || state.castRun) && !(state.demo && CHALLENGE.outcome === 'escaped') && len > 0.1;
       if (!tg.visible) continue;
       let left = (1 - f) * len;
       let j = tagStart;
@@ -2270,7 +2517,8 @@ function initViewer(ctx) {
     const dt = Math.max(0, Math.min(0.25, (now - last) / 1000));
     last = now;
     const count = Math.max(1, Math.ceil(dt * 120));
-    if (dt > 0) {
+    const manualReeling = state.manualAngle > 0 || stepRemaining > 0;
+    if (dt > 0 && !(state.demo && CHALLENGE.outcome)) {
       for (let s = 0; s < count; s++) simulateStep(dt / count, state.manualAngle / count);
       state.manualAngle = 0;
     }
@@ -2279,35 +2527,77 @@ function initViewer(ctx) {
       const elapsed = now / 1000;
       const currentLimit = dragLimit(DRAG.kg, LINE.rFull, packRadius(), DRAG.omega > 0);
       const reelLoad = DRAG.fish === 'bass' ? 1.15 : DRAG.fish === 'bigsquid' ? 0.75 : 0.45;
-      const fightPull = DRAG.run
-        ? DRAG.pull
-        : (state.demoReeling && DRAG.fishDist > LANDED_DIST_M
-          ? reelLoad + 0.14 * Math.sin(elapsed * 6.5)
-          : (DRAG.fishDist > LANDED_DIST_M ? 0.08 : 0));
-      rod.getTipPoint(rodTipTmp);
-      marine.update({
-        dt,
-        elapsed,
-        pullKgf: fightPull,
+      const isEscaped = CHALLENGE.outcome === 'escaped';
+      const isWon = CHALLENGE.outcome === 'won';
+      const fightPull = isEscaped
+        ? 0
+        : isWon
+          ? 0.06
+          : DRAG.run
+            ? DRAG.pull
+            : (state.demoReeling && DRAG.fishDist > LANDED_DIST_M
+              ? reelLoad + 0.14 * Math.sin(elapsed * 6.5)
+              : (DRAG.fishDist > LANDED_DIST_M ? 0.08 : 0));
+
+      // Dramatic GTA-style slow-mo time dilation during the first 2.2 s of the fish escape animation!
+      const challengeDt = isEscaped
+        ? dt * (CHALLENGE.escapeElapsed < 2.2 ? 0.34 : 0.68)
+        : dt;
+
+      const chStep = stepFightChallenge(CHALLENGE, {
+        species: DRAG.fish,
+        pullKgf: DRAG.run ? DRAG.pull : fightPull,
         dragLimitKgf: currentLimit,
         slipSpeedMs: DRAG.v,
         fishDistM: DRAG.fishDist,
-        startDistM: DRAG.startDist,
-        reeling: state.demoReeling,
+        lineLeftM: LINE.m,
+        reeling: state.demoReeling || state.spin || manualReeling,
         running: DRAG.run,
+      }, challengeDt);
+
+      if (CHALLENGE.stress >= 60 && CHALLENGE.stressRate > 0 && !CHALLENGE.outcome) {
+        playWarningTick(CHALLENGE.stress);
+      }
+      if (chStep.justEscaped) {
+        handleFightEscape();
+      } else if (chStep.justWon) {
+        handleFightWin();
+      } else if (chStep.triggerNextSurge && !CHALLENGE.outcome) {
+        launchSurgeFromCurrentPosition();
+      }
+
+      const nowEscaped = CHALLENGE.outcome === 'escaped';
+      const marineDt = nowEscaped ? dt * (CHALLENGE.escapeElapsed < 2.2 ? 0.34 : 0.68) : dt;
+
+      rod.getTipPoint(rodTipTmp);
+      marine.update({
+        dt: marineDt,
+        elapsed,
+        pullKgf: nowEscaped ? 0 : fightPull,
+        dragLimitKgf: currentLimit,
+        slipSpeedMs: nowEscaped ? 0 : DRAG.v,
+        fishDistM: DRAG.fishDist,
+        startDistM: DRAG.startDist,
+        reeling: !nowEscaped && state.demoReeling,
+        running: !nowEscaped && DRAG.run,
+        escaped: nowEscaped,
+        escapeElapsed: CHALLENGE.escapeElapsed,
         rodTipPos: rodTipTmp,
       });
       marine.getCreaturePosition(fishPosTmp);
       rod.update({
         dt,
         elapsed,
-        pullKgf: fightPull,
-        slipSpeedMs: DRAG.v,
+        pullKgf: nowEscaped ? 0 : fightPull,
+        slipSpeedMs: nowEscaped ? 0 : DRAG.v,
         fishPos: fishPosTmp,
       });
+
+      syncFightHudAndDanger();
+
       if (DRAG.view === 'fish' && !cameraUserPanned && !drag && pointers.size === 0) {
         applyMarineFraming('fish', true);
-      } else if (DRAG.view === 'fight' && !cameraUserFree && !drag && pointers.size === 0) {
+      } else if (DRAG.view === 'fight' && !cameraUserFree && !drag && pointers.size === 0 && !nowEscaped) {
         // Keep Fight view camera rock-steady so you watch the fish bolt across the water!
         // Only widen gently if the fish approaches the right edge of the visible canvas (accounting for side panel offset).
         fishWorldTmp.set(fishPosTmp.x, fishPosTmp.y, -fishPosTmp.z).project(camera);
@@ -2318,7 +2608,8 @@ function initViewer(ctx) {
         }
       }
       const bendChanged = Math.abs(Math.round(rod.getBendAngleDeg()) - lastDisplayedBend) >= 1;
-      if ((DRAG.run || DRAG.v || state.demoReeling || bendChanged) && now - DRAG.lastDraw > 40) {
+      const stressActive = CHALLENGE.stress > 0.2 || CHALLENGE.stressRate !== 0;
+      if ((DRAG.run || DRAG.v || state.demoReeling || bendChanged || stressActive || CHALLENGE.active) && now - DRAG.lastDraw > 40) {
         DRAG.lastDraw = now;
         updateDragReadouts();
         if (DRAG.run || DRAG.v) drawDragChart();
@@ -2388,6 +2679,7 @@ function initViewer(ctx) {
     camera,
     lineGroup,
     DRAG,
+    CHALLENGE,
     dragStep,
     setDemo,
     setDragView,

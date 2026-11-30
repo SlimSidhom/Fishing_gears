@@ -1805,6 +1805,12 @@ export function createMarineLife(root) {
   let bassSteerTimer = 0.0;
   let bassFlankSide = -1;
 
+  // Escape burst tracking
+  let wasEscaped = false;
+  let escapeStartX = fightDistanceToX(10);
+  let escapeStartY = -20.4;
+  let escapeStartZ = 0.0;
+
   let bubbleNext = 0;
   let bubbleTimer = 0.0;
   let inkNext = 0;
@@ -1899,21 +1905,13 @@ export function createMarineLife(root) {
     Object.keys(rigs).forEach((k) => {
       rigs[k].group.visible = k === currentSpecies;
     });
-    // Reset steering & ink puffs cleanly when switching to Sea Bass
+    clearParticles();
     if (currentSpecies === 'bass') {
       bassYaw = Math.PI - 0.45;
       steerSign = 1;
       prevBassPulling = false;
       bassSteerTimer = 0.0;
       bassFlankSide = -1;
-      for (let i = 0; i < INK_COUNT; i++) {
-        inkPuffs[i].active = false;
-        dummy.position.set(0, -999, 0);
-        dummy.scale.setScalar(0.0001);
-        dummy.updateMatrix();
-        inkMesh.setMatrixAt(i, dummy.matrix);
-      }
-      inkMesh.instanceMatrix.needsUpdate = true;
     }
   }
 
@@ -1926,6 +1924,8 @@ export function createMarineLife(root) {
     const slipSpeedMs = Math.max(0, Number.isFinite(p.slipSpeedMs) ? p.slipSpeedMs : 0);
     const reeling = !!p.reeling;
     const running = !!p.running;
+    const escaped = !!p.escaped;
+    const escapeElapsed = Math.max(0, Number.isFinite(p.escapeElapsed) ? p.escapeElapsed : 0);
 
     // Monotonic true distance from reel (fish ONLY returns when user reels it in!)
     const rawDist = Number.isFinite(p.fishDistM)
@@ -1939,9 +1939,26 @@ export function createMarineLife(root) {
 
     animTime += dt;
 
+    if (escaped && !wasEscaped) {
+      wasEscaped = true;
+      escapeStartX = smoothX;
+      escapeStartY = smoothY;
+      escapeStartZ = smoothZ;
+      localToStage(rigs[currentSpecies].siphonMarker, tmpEmitPos);
+      if (currentSpecies !== 'bass') {
+        spawnInkBurst(tmpEmitPos, true);
+        spawnInkBurst(tmpEmitPos, true);
+      } else {
+        for (let bi = 0; bi < 10; bi++) spawnBubble(tmpEmitPos, 1.5);
+      }
+    } else if (!escaped && wasEscaped) {
+      wasEscaped = false;
+      creaturePivot.scale.setScalar(CREATURE_SCALE);
+    }
+
     const peak = SPECIES_PEAK[currentSpecies] || 1.5;
-    const rawPull = clamp(pullKgf / peak, 0, 1.35);
-    const rawSlip = clamp(slipSpeedMs / 1.6, 0, 1.5);
+    const rawPull = escaped ? 1.35 : clamp(pullKgf / peak, 0, 1.35);
+    const rawSlip = escaped ? 1.45 : clamp(slipSpeedMs / 1.6, 0, 1.5);
     const dragStress = dragLimitKgf > 0.05 ? clamp(pullKgf / dragLimitKgf, 0, 1.4) : 0;
 
     const snap = !hasInitialPose || !!p.snap;
@@ -1973,7 +1990,10 @@ export function createMarineLife(root) {
       prevBassPulling = isBassPulling;
 
       let targetYaw;
-      if (isBassPulling) {
+      if (escaped) {
+        // Free at last: bolt straight away (+X) into the open sea!
+        targetYaw = steerSign * 0.12;
+      } else if (isBassPulling) {
         // Medium-to-high pull: head whips into the OPPOSITE direction (~15°–55° away from +X)
         const awayAngle = 0.25 + (1 - clamp(smoothPull, 0, 1)) * 0.85;
         targetYaw = steerSign * awayAngle;
@@ -2047,9 +2067,22 @@ export function createMarineLife(root) {
 
     const xBlend = snap ? 1.0 : 1 - Math.exp(-dt * 12.0);
     const posBlend = snap ? 1.0 : 1 - Math.exp(-dt * 5.2);
-    smoothX = lerp(smoothX, targetX, xBlend);
-    smoothY = lerp(smoothY, targetY, posBlend);
-    smoothZ = lerp(smoothZ, targetZ, posBlend);
+    if (escaped) {
+      // Dramatic 3D escape bolt: creature rockets rightward & dives deeper into the open ocean!
+      const speedA = currentSpecies === 'bass' ? 46.0 : 38.0;
+      const speedB = currentSpecies === 'bass' ? 42.0 : 32.0;
+      const diveA = currentSpecies === 'bass' ? 3.8 : 4.4;
+      smoothX = escapeStartX + speedA * escapeElapsed + speedB * escapeElapsed * escapeElapsed;
+      smoothY = escapeStartY - diveA * escapeElapsed - 1.3 * escapeElapsed * escapeElapsed;
+      smoothZ = escapeStartZ + steerSign * Math.min(11.0, escapeElapsed * 6.5);
+      const shrink = escapeElapsed > 2.0 ? clamp(1 - (escapeElapsed - 2.0) * 0.45, 0.25, 1) : 1;
+      creaturePivot.scale.setScalar(CREATURE_SCALE * shrink);
+    } else {
+      smoothX = lerp(smoothX, targetX, xBlend);
+      smoothY = lerp(smoothY, targetY, posBlend);
+      smoothZ = lerp(smoothZ, targetZ, posBlend);
+      creaturePivot.scale.setScalar(CREATURE_SCALE);
+    }
 
     creaturePivot.position.set(smoothX, smoothY, smoothZ);
 
@@ -2057,14 +2090,16 @@ export function createMarineLife(root) {
     if (currentSpecies === 'bass') {
       const headShake = Math.sin(elapsed * (11.0 + smoothPull * 16.0)) * (0.035 + smoothPull * 0.11);
       creaturePivot.rotation.y = bassYaw + headShake;
-      creaturePivot.rotation.z = clamp((targetY - smoothY) * 0.12 - smoothPull * 0.14, -0.34, 0.30);
+      creaturePivot.rotation.z = escaped
+        ? -0.24
+        : clamp((targetY - smoothY) * 0.12 - smoothPull * 0.14, -0.34, 0.30);
       creaturePivot.rotation.x = clamp(bassYawVel * 0.16 + Math.sin(elapsed * 2.2) * 0.08, -0.42, 0.42);
     } else {
       // Squid jets mantle-first toward +X, pitching down slightly on heavy jets and banking into weaves
       const dzVel = targetZ - smoothZ;
       const dyVel = targetY - smoothY;
-      creaturePivot.rotation.y = clamp(-dzVel * 0.16, -0.42, 0.42);
-      creaturePivot.rotation.z = clamp(dyVel * 0.16 - smoothPull * 0.16, -0.40, 0.28);
+      creaturePivot.rotation.y = escaped ? steerSign * 0.18 : clamp(-dzVel * 0.16, -0.42, 0.42);
+      creaturePivot.rotation.z = escaped ? -0.26 : clamp(dyVel * 0.16 - smoothPull * 0.16, -0.40, 0.28);
       creaturePivot.rotation.x = clamp(dzVel * 0.22 + Math.sin(elapsed * 2.4) * 0.08, -0.45, 0.45);
     }
 
@@ -2150,12 +2185,12 @@ export function createMarineLife(root) {
     }
     bubbleMesh.instanceMatrix.needsUpdate = true;
 
-    // --- 6. Squid ink-puff bursts on high-pull drag slip (capped below WATER_Y = -13.5)
+    // --- 6. Squid ink-puff bursts on high-pull drag slip & dramatic escape ink cloud (capped below WATER_Y = -13.5)
     inkCooldown = Math.max(0, inkCooldown - dt);
-    if (currentSpecies !== 'bass' && slipSpeedMs > 0.35 && inkCooldown <= 0) {
+    if (currentSpecies !== 'bass' && (slipSpeedMs > 0.35 || (escaped && escapeElapsed < 0.85)) && inkCooldown <= 0) {
       const isBig = currentSpecies === 'bigsquid';
-      spawnInkBurst(tmpEmitPos, isBig);
-      inkCooldown = isBig ? 0.19 : 0.27;
+      spawnInkBurst(tmpEmitPos, isBig || escaped);
+      inkCooldown = escaped ? 0.14 : (isBig ? 0.19 : 0.27);
     }
 
     let inkDirty = false;

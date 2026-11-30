@@ -203,6 +203,23 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+  <div class="danger-vignette" id="danger-vignette" aria-hidden="true"></div>
+  <div class="fight-hud-pill" id="fight-hud-pill" role="status" aria-live="polite" hidden></div>
+  <div class="fight-overlay" id="fight-overlay" role="alertdialog" aria-modal="false" aria-labelledby="fo-title" hidden>
+    <div class="fight-overlay-scrim" aria-hidden="true"></div>
+    <div class="fight-banner">
+      <p class="fight-banner-kicker" id="fo-kicker"></p>
+      <h2 class="fight-banner-title" id="fo-title"></h2>
+      <p class="fight-banner-reason" id="fo-reason"></p>
+      <div class="fight-banner-stats" id="fo-stats"></div>
+      <p class="fight-banner-tip" id="fo-tip"></p>
+      <div class="fight-banner-actions">
+        <button type="button" class="btn fight-retry-btn" id="fo-retry"></button>
+        <button type="button" class="btn fight-dismiss-btn" id="fo-dismiss"></button>
+      </div>
+    </div>
+  </div>
+
   <aside class="panel" id="panel" aria-label="Reel parts">
     <section class="detail" id="detail" aria-live="polite"></section>
     <p class="sr-only" id="dg-live" aria-live="polite"></p>

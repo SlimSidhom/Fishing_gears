@@ -779,6 +779,313 @@ kbd {
   border-color: rgba(255, 255, 255, .36);
 }
 
+/* Fight Challenge: Screen-Edge Danger Vignette, Live Tactical HUD & GTA-Style Wasted / Victory Overlay */
+.danger-vignette {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: calc(var(--panel-w) + var(--gutter-r));
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 42%, rgba(232, 24, 48, 0.36) 78%, rgba(190, 12, 34, 0.72) 100%);
+  box-shadow: inset 0 0 90px rgba(255, 36, 56, 0.55);
+  transition: opacity .12s linear;
+}
+.danger-vignette.is-critical {
+  animation: vignette-pulse .42s ease-in-out infinite alternate;
+}
+
+.fight-hud-pill {
+  position: absolute;
+  z-index: 8;
+  top: calc(74px + env(safe-area-inset-top, 0px));
+  left: calc((100% - var(--panel-w) - var(--gutter-r)) / 2);
+  transform: translateX(-50%);
+  max-width: min(460px, calc(100% - var(--panel-w) - var(--gutter-l) - var(--gutter-r) - 24px));
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-strong);
+  background: var(--surface-elev);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  box-shadow: var(--shadow-md);
+  color: var(--ink);
+  font: 700 13px/1.15 var(--font-display);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  text-align: center;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fight-hud-pill[data-tone="surge"] {
+  border-color: color-mix(in srgb, var(--egi-bright) 68%, transparent);
+  color: var(--egi-bright);
+  box-shadow: var(--shadow-md), 0 0 20px color-mix(in srgb, var(--egi-bright) 24%, transparent);
+}
+.fight-hud-pill[data-tone="rest"] {
+  border-color: var(--accent-bright);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 26%, var(--surface-solid)), var(--surface-elev));
+  color: var(--accent-bright);
+  box-shadow: var(--shadow-md), 0 0 26px var(--accent-glow);
+  animation: reel-hold-pulse .85s ease-in-out infinite alternate;
+}
+.fight-hud-pill[data-tone="warn"] {
+  border-color: var(--warn);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--warn) 24%, var(--surface-solid)), var(--surface-elev));
+  color: var(--warn);
+  box-shadow: var(--shadow-md), 0 0 22px color-mix(in srgb, var(--warn) 34%, transparent);
+}
+.fight-hud-pill[data-tone="danger"] {
+  border-color: var(--danger);
+  background: linear-gradient(135deg, rgba(160, 14, 28, 0.92), rgba(78, 8, 18, 0.94));
+  color: #ffffff;
+  box-shadow: 0 6px 28px rgba(255, 38, 60, 0.52);
+  animation: hud-danger-shake .36s ease-in-out infinite alternate;
+}
+
+.fight-overlay {
+  position: absolute;
+  z-index: 12;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: calc(var(--panel-w) + var(--gutter-r));
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  pointer-events: none;
+}
+.fight-overlay[hidden] { display: none; }
+.fight-overlay-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity .45s ease;
+}
+.fight-overlay[data-outcome="escaped"] .fight-overlay-scrim {
+  background: radial-gradient(ellipse at center, rgba(12, 6, 10, 0.22) 10%, rgba(18, 6, 10, 0.56) 62%, rgba(120, 8, 22, 0.68) 100%);
+  -webkit-backdrop-filter: saturate(0.14) contrast(1.18) brightness(0.74);
+  backdrop-filter: saturate(0.14) contrast(1.18) brightness(0.74);
+  animation: wasted-scrim-in .55s var(--ease-out) both;
+}
+.fight-overlay[data-outcome="won"] .fight-overlay-scrim {
+  background: radial-gradient(ellipse at center, rgba(18, 214, 184, 0.08) 14%, rgba(8, 26, 34, 0.42) 72%, rgba(4, 14, 20, 0.62) 100%);
+  -webkit-backdrop-filter: saturate(1.16) brightness(0.92);
+  backdrop-filter: saturate(1.16) brightness(0.92);
+  animation: wasted-scrim-in .4s var(--ease-out) both;
+}
+
+.fight-banner {
+  position: relative;
+  z-index: 1;
+  width: min(560px, 100%);
+  padding: 26px 28px 22px;
+  border-radius: 6px;
+  text-align: center;
+  pointer-events: auto;
+  background: linear-gradient(180deg, rgba(8, 10, 14, 0.88), rgba(10, 12, 16, 0.94));
+  border-top: 2.5px solid rgba(255, 255, 255, 0.16);
+  border-bottom: 2.5px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.68);
+}
+.fight-overlay[data-outcome="escaped"] .fight-banner {
+  border-top-color: rgba(255, 58, 74, 0.85);
+  border-bottom-color: rgba(255, 58, 74, 0.85);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.78), 0 0 60px rgba(255, 34, 58, 0.28);
+  animation: wasted-slam .52s cubic-bezier(0.18, 0.92, 0.22, 1.05) .55s both;
+}
+.fight-overlay[data-outcome="won"] .fight-banner {
+  border-top-color: rgba(45, 232, 200, 0.9);
+  border-bottom-color: rgba(255, 209, 102, 0.88);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.64), 0 0 64px rgba(32, 230, 198, 0.28);
+  animation: victory-pop .44s var(--spring) both;
+}
+
+.fight-banner-kicker {
+  margin: 0;
+  font: 700 12px/1 var(--font-display);
+  letter-spacing: .28em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.72);
+}
+.fight-overlay[data-outcome="escaped"] .fight-banner-kicker { color: #ff8a94; }
+.fight-overlay[data-outcome="won"] .fight-banner-kicker { color: #6af6df; }
+
+.fight-banner-title {
+  margin: 8px 0 0;
+  font: 800 clamp(32px, 4.0vw, 50px)/1.0 var(--font-hero);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.fight-overlay[data-outcome="escaped"] .fight-banner-title {
+  color: #ff3648;
+  text-shadow: 0 4px 0 rgba(56, 4, 12, 0.95), 0 0 34px rgba(255, 42, 62, 0.68);
+}
+.fight-overlay[data-outcome="won"] .fight-banner-title {
+  background: linear-gradient(100deg, #ffe07d 0%, #34f5d6 60%, #74ffe8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 18px rgba(40, 236, 204, 0.42));
+}
+
+.fight-banner-reason {
+  margin: 12px auto 0;
+  max-width: 44ch;
+  font: 600 14.5px/1.42 var(--font-body);
+  color: #f3f7f9;
+}
+
+.fight-banner-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.fight-banner-stats > div { min-width: 0; }
+.fight-banner-stats span {
+  display: block;
+  font: 700 10px/1.1 var(--font-display);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: rgba(214, 228, 236, 0.72);
+}
+.fight-banner-stats b {
+  display: block;
+  margin-top: 4px;
+  font: 600 15px/1.1 var(--font-mono);
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.fight-banner-tip {
+  margin: 12px auto 0;
+  max-width: 48ch;
+  font: 500 12.5px/1.4 var(--font-body);
+  color: rgba(216, 230, 238, 0.8);
+}
+
+.fight-banner-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+.fight-banner-actions .btn {
+  min-width: 136px;
+  padding: 10px 18px;
+  font-size: 13px;
+}
+.fight-overlay[data-outcome="escaped"] .fight-retry-btn {
+  background: linear-gradient(135deg, #ff3a4d, #d91c34);
+  border-color: #ff5d6d;
+  color: #ffffff;
+  box-shadow: 0 6px 22px rgba(255, 42, 62, 0.44);
+}
+.fight-overlay[data-outcome="won"] .fight-retry-btn {
+  background: linear-gradient(135deg, var(--accent), var(--accent-bright));
+  border-color: var(--accent-bright);
+  color: var(--accent-ink);
+  box-shadow: 0 6px 22px var(--accent-glow);
+}
+.fight-dismiss-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #e9f2f7;
+}
+.fight-dismiss-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+/* Hook & Line Stress Danger Bar inside Drag Demo */
+.dg-stress {
+  margin-top: 8px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--surface-subtle);
+  transition: border-color .18s, box-shadow .18s;
+}
+.dg-stress[data-level="warn"] {
+  border-color: color-mix(in srgb, var(--warn) 65%, transparent);
+}
+.dg-stress[data-level="danger"] {
+  border-color: var(--danger);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--danger) 30%, transparent);
+}
+.dg-stress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.dg-stress-label {
+  font: 700 11px/1 var(--font-display);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dg-stress[data-level="warn"] .dg-stress-label { color: var(--warn); }
+.dg-stress[data-level="danger"] .dg-stress-label { color: var(--danger); }
+.dg-stress-val {
+  font: 700 11.5px/1 var(--font-mono);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.dg-stress[data-level="danger"] .dg-stress-val { color: var(--danger); }
+.dg-stress-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.dg-stress-bar {
+  height: 100%;
+  width: 0%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--accent-bright));
+  transition: width .08s linear, background-color .14s;
+}
+.dg-stress[data-level="warn"] .dg-stress-bar {
+  background: linear-gradient(90deg, var(--warn), var(--egi-bright));
+}
+.dg-stress[data-level="danger"] .dg-stress-bar {
+  background: linear-gradient(90deg, var(--egi-bright), var(--danger));
+  animation: danger-pulse .38s ease-in-out infinite alternate;
+}
+
+@keyframes wasted-scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes wasted-slam {
+  0% { opacity: 0; transform: scale(1.26); filter: blur(4px); }
+  70% { opacity: 1; transform: scale(0.985); filter: blur(0); }
+  100% { opacity: 1; transform: scale(1); filter: blur(0); }
+}
+@keyframes victory-pop {
+  0% { opacity: 0; transform: scale(0.88) translateY(14px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes vignette-pulse {
+  from { filter: brightness(0.92); }
+  to { filter: brightness(1.18); }
+}
+@keyframes hud-danger-shake {
+  from { transform: translateX(calc(-50% - 2px)); }
+  to { transform: translateX(calc(-50% + 2px)); }
+}
+
 /* Badge Unlock Celebratory Toast */
 .toast {
   position: absolute;
@@ -1801,6 +2108,22 @@ kbd {
     bottom: auto;
     top: calc(52px + env(safe-area-inset-top, 0px));
   }
+  .danger-vignette,
+  .fight-overlay {
+    right: 0;
+    bottom: 47%;
+  }
+  .fight-hud-pill {
+    left: 50%;
+    max-width: calc(100vw - 24px);
+    top: calc(52px + env(safe-area-inset-top, 0px));
+    font-size: 11px;
+    padding: 7px 12px;
+  }
+  .fight-banner { padding: 16px 16px 14px; }
+  .fight-banner-title { font-size: 36px; }
+  .fight-banner-stats { margin-top: 10px; padding: 8px; }
+  .fight-banner-actions { margin-top: 12px; }
 
   .linechip {
     padding: 4px 8px;
