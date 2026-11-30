@@ -1,0 +1,268 @@
+/**
+ * Pure, DOM-free fight challenge state machine for the Emeraldas Air Drag Demo.
+ *
+ * Models authentic angling failure & victory rules:
+ *  - Drag set too tight while the catch surges (tentacle tear on squid, PE 0.8 leader snap on sea bass)
+ *  - Reeling against an actively pushing / drag-stripping fish (hook pull / shock break-off)
+ *  - Emptying the spool (spooled)
+ *  - Winning ONLY by bringing the catch all the way to the rod (<= LANDED_DIST_M)
+ *
+ * Also drives fair multi-round fight pacing (surge -> rest window -> amber telegraph -> next surge)
+ * so every surge resumes strictly from where the fish stopped.
+ */
+
+export const LANDED_DIST_M = 0.5;
+
+export const SPECIES_LIMITS = Object.freeze({
+  squid: Object.freeze({
+    safeDragMaxKgf: 1.15,
+    lockedPullMinKgf: 0.78,
+    pushThresholdKgf: 0.55,
+    restDurationS: 3.8,
+    telegraphDurationS: 0.75,
+  }),
+  bigsquid: Object.freeze({
+    safeDragMaxKgf: 2.35,
+    lockedPullMinKgf: 1.55,
+    pushThresholdKgf: 1.05,
+    restDurationS: 3.6,
+    telegraphDurationS: 0.75,
+  }),
+  bass: Object.freeze({
+    safeDragMaxKgf: 4.5,
+    lockedPullMinKgf: 3.1,
+    pushThresholdKgf: 1.65,
+    restDurationS: 3.4,
+    telegraphDurationS: 0.75,
+  }),
+});
+
+export function getSpeciesLimits(species) {
+  return SPECIES_LIMITS[species] || SPECIES_LIMITS.bigsquid;
+}
+
+/**
+ * Creates a fresh fight challenge state object.
+ */
+export function createFightChallenge() {
+  return {
+    phase: 'idle',          // 'idle' | 'surge' | 'rest' | 'telegraph' | 'won' | 'escaped'
+    active: false,          // true once a live fight has started until won/escaped/reset
+    stress: 0,              // 0..100 (% line / hook danger)
+    stressRate: 0,          // %/s instantaneous change
+    warningCode: null,      // null | 'stop-reeling' | 'drag-tight' | 'low-spool' | 'telegraph' | 'reel-now' | 'hold-drag'
+    outcome: null,          // null | 'won' | 'escaped'
+    failReason: null,       // null | 'drag-too-strong' | 'reeled-against-push' | 'spooled'
+    phaseTimer: 0,          // seconds elapsed in current rest / telegraph phase
+    surgeCount: 0,          // number of surges launched in this fight
+    fightElapsed: 0,        // total seconds fought
+    peakPull: 0,            // highest kgf pull seen across the entire fight
+    maxDistM: 0,            // farthest distance reached across the entire fight
+    escapeElapsed: 0,       // seconds elapsed since escape triggered (for 3D escape & slow-mo)
+    lastReasonHint: null,   // dominant active danger source ('reeled-against-push' | 'drag-too-strong')
+  };
+}
+
+/**
+ * Resets an existing challenge state in-place back to idle.
+ */
+export function resetFightChallenge(ch, startDistM = 10) {
+  ch.phase = 'idle';
+  ch.active = false;
+  ch.stress = 0;
+  ch.stressRate = 0;
+  ch.warningCode = null;
+  ch.outcome = null;
+  ch.failReason = null;
+  ch.phaseTimer = 0;
+  ch.surgeCount = 0;
+  ch.fightElapsed = 0;
+  ch.peakPull = 0;
+  ch.maxDistM = Math.max(0, Number(startDistM) || 0);
+  ch.escapeElapsed = 0;
+  ch.lastReasonHint = null;
+  return ch;
+}
+
+/**
+ * Starts (or immediately advances into) a surge round without resetting fish distance.
+ */
+export function beginFightSurge(ch, currentDistM = 10) {
+  if (ch.outcome) {
+    resetFightChallenge(ch, currentDistM);
+  }
+  ch.active = true;
+  ch.phase = 'surge';
+  ch.phaseTimer = 0;
+  ch.surgeCount += 1;
+  ch.maxDistM = Math.max(ch.maxDistM, Math.max(0, Number(currentDistM) || 0));
+  return ch;
+}
+
+/**
+ * Transitions from a completed surge into the calm reeling rest window.
+ */
+export function enterFightRest(ch) {
+  if (ch.outcome) return ch;
+  ch.phase = 'rest';
+  ch.phaseTimer = 0;
+  ch.warningCode = 'reel-now';
+  return ch;
+}
+
+/**
+ * Advances challenge stress, phase timers, escape triggers, and victory checks by dt seconds.
+ *
+ * @param {object} ch - Mutable challenge state created by createFightChallenge()
+ * @param {object} input
+ * @param {string} input.species - 'squid' | 'bigsquid' | 'bass'
+ * @param {number} input.pullKgf - Current fish pull force in kgf
+ * @param {number} input.dragLimitKgf - Current effective drag threshold in kgf
+ * @param {number} input.slipSpeedMs - Current spool slip payout speed in m/s
+ * @param {number} input.fishDistM - Current remaining distance to fish in metres
+ * @param {number} input.lineLeftM - Remaining braid on spool in metres
+ * @param {boolean} input.reeling - Whether user is actively reeling / holding Hold-to-Reel
+ * @param {boolean} input.running - Whether a fish surge is currently executing
+ * @param {number} dt - Timestep in seconds
+ * @returns {{ triggerNextSurge: boolean, justWon: boolean, justEscaped: boolean }}
+ */
+export function stepFightChallenge(ch, input, dt) {
+  const safeDt = Math.max(0, Number.isFinite(dt) ? dt : 0);
+  const result = { triggerNextSurge: false, justWon: false, justEscaped: false };
+
+  if (ch.outcome === 'escaped') {
+    ch.escapeElapsed += safeDt;
+    ch.stressRate = 0;
+    return result;
+  }
+  if (ch.outcome === 'won') {
+    ch.stressRate = 0;
+    return result;
+  }
+
+  const limits = getSpeciesLimits(input.species);
+  const pull = Math.max(0, Number(input.pullKgf) || 0);
+  const dragLim = Math.max(0.1, Number(input.dragLimitKgf) || 0.1);
+  const slip = Math.max(0, Number(input.slipSpeedMs) || 0);
+  const fishDist = Math.max(0, Number.isFinite(input.fishDistM) ? input.fishDistM : 10);
+  const lineLeft = Number.isFinite(input.lineLeftM) ? Math.max(0, input.lineLeftM) : Infinity;
+  const reeling = !!input.reeling;
+  const running = !!input.running;
+
+  if (ch.active) {
+    ch.fightElapsed += safeDt;
+    ch.peakPull = Math.max(ch.peakPull, pull);
+    ch.maxDistM = Math.max(ch.maxDistM, fishDist);
+  }
+
+  // 1. Victory check: brought the catch all the way to the rod!
+  if (fishDist <= LANDED_DIST_M && (reeling || (ch.active && !running))) {
+    ch.phase = 'won';
+    ch.outcome = 'won';
+    ch.failReason = null;
+    ch.stress = Math.min(ch.stress, 15);
+    ch.stressRate = 0;
+    ch.warningCode = null;
+    result.justWon = true;
+    return result;
+  }
+
+  // 2. Spooled check: ran completely out of braid while the fish is still out!
+  if (Number.isFinite(lineLeft) && lineLeft <= 0.05 && fishDist > LANDED_DIST_M && (running || ch.active)) {
+    ch.phase = 'escaped';
+    ch.outcome = 'escaped';
+    ch.failReason = 'spooled';
+    ch.stress = 100;
+    ch.stressRate = 0;
+    ch.warningCode = 'low-spool';
+    ch.escapeElapsed = 0;
+    result.justEscaped = true;
+    return result;
+  }
+
+  // 3. Evaluate real-world angling danger conditions
+  const slipping = slip > 0.02;
+  const fishPushingHard = running && (slipping || pull >= limits.pushThresholdKgf);
+
+  let reelDangerRate = 0;
+  if (reeling && fishPushingHard) {
+    // Reeling against a surging / drag-stripping fish rips the hook loose or shocks the leader!
+    const pushRatio = Math.max(1.0, pull / Math.max(0.2, limits.pushThresholdKgf));
+    reelDangerRate = Math.min(155, 82 + (pushRatio - 1) * 44 + slip * 22);
+  }
+
+  let dragDangerRate = 0;
+  if (running && !slipping && dragLim > limits.safeDragMaxKgf && pull >= limits.lockedPullMinKgf) {
+    // Drag locked above safe tentacle/leader tolerance while fish surges hard!
+    const dragExcess = (dragLim - limits.safeDragMaxKgf) / limits.safeDragMaxKgf;
+    const pullExcess = (pull - limits.lockedPullMinKgf) / Math.max(0.2, limits.lockedPullMinKgf);
+    dragDangerRate = Math.min(165, 58 + dragExcess * 72 + pullExcess * 58);
+  } else if (running && dragLim > limits.safeDragMaxKgf * 1.65 && pull >= limits.lockedPullMinKgf * 0.88) {
+    // Extreme over-tight drag even on a moderate spike
+    dragDangerRate = Math.min(145, 72 + ((dragLim / limits.safeDragMaxKgf) - 1.65) * 45);
+  }
+
+  const totalDangerRate = reelDangerRate + dragDangerRate;
+
+  if (totalDangerRate > 0) {
+    ch.stressRate = totalDangerRate;
+    ch.stress = Math.min(100, ch.stress + totalDangerRate * safeDt);
+    ch.lastReasonHint = reelDangerRate >= dragDangerRate ? 'reeled-against-push' : 'drag-too-strong';
+  } else {
+    // Smooth recovery when letting ATD drag work cleanly or reeling during calm rest
+    const recoveryRate = slipping ? 26 : 36;
+    ch.stressRate = ch.stress > 0 ? -recoveryRate : 0;
+    ch.stress = Math.max(0, ch.stress - recoveryRate * safeDt);
+  }
+
+  // 4. Escape check: stress reached 100%!
+  if (ch.stress >= 100) {
+    ch.phase = 'escaped';
+    ch.outcome = 'escaped';
+    ch.failReason = ch.lastReasonHint || (reeling ? 'reeled-against-push' : 'drag-too-strong');
+    ch.stress = 100;
+    ch.stressRate = 0;
+    ch.warningCode = ch.failReason === 'reeled-against-push' ? 'stop-reeling' : 'drag-tight';
+    ch.escapeElapsed = 0;
+    result.justEscaped = true;
+    return result;
+  }
+
+  // 5. Phase progression for continuous active fight (rest -> telegraph -> next surge)
+  if (ch.active && !running) {
+    if (ch.phase === 'rest') {
+      ch.phaseTimer += safeDt;
+      if (ch.phaseTimer >= limits.restDurationS) {
+        ch.phase = 'telegraph';
+        ch.phaseTimer = 0;
+      }
+    } else if (ch.phase === 'telegraph') {
+      ch.phaseTimer += safeDt;
+      if (ch.phaseTimer >= limits.telegraphDurationS) {
+        ch.phase = 'surge';
+        ch.phaseTimer = 0;
+        ch.surgeCount += 1;
+        result.triggerNextSurge = true;
+      }
+    }
+  }
+
+  // 6. Live tactical warning / prompt code for the HUD
+  if (reelDangerRate > 0) {
+    ch.warningCode = 'stop-reeling';
+  } else if (dragDangerRate > 0) {
+    ch.warningCode = 'drag-tight';
+  } else if (Number.isFinite(lineLeft) && lineLeft < 12) {
+    ch.warningCode = 'low-spool';
+  } else if (ch.phase === 'telegraph') {
+    ch.warningCode = 'telegraph';
+  } else if (ch.phase === 'rest') {
+    ch.warningCode = 'reel-now';
+  } else if (running) {
+    ch.warningCode = 'hold-drag';
+  } else {
+    ch.warningCode = null;
+  }
+
+  return result;
+}

@@ -251,6 +251,115 @@ export function createAudioEngine({ dragTeeth, onToggle }) {
     }
   });
 
+  let lastWarnAt = 0;
+
+  function playWarningTick(stressPct) {
+    if (!SND.on) return;
+    const nowMs = performance.now();
+    const minInterval = stressPct > 82 ? 170 : 280;
+    if (nowMs - lastWarnAt < minInterval) return;
+    lastWarnAt = nowMs;
+    const c = soundCtx();
+    if (!c) return;
+    const t = c.currentTime;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = 'sawtooth';
+    const baseHz = 420 + (stressPct / 100) * 340;
+    osc.frequency.setValueAtTime(baseHz, t);
+    osc.frequency.exponentialRampToValueAtTime(baseHz * 0.72, t + 0.065);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.09, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + 0.07);
+    const bp = c.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1200;
+    bp.Q.value = 2.0;
+    osc.connect(bp);
+    bp.connect(g);
+    g.connect(SND.out);
+    osc.start(t);
+    osc.stop(t + 0.075);
+  }
+
+  // Sharp braid-snap crack + deep cinematic GTA-style descending low-pass boom
+  function playEscapeSound() {
+    if (!SND.on) return;
+    const c = soundCtx();
+    if (!c) return;
+    const t = c.currentTime;
+
+    // 1. High-tension braid snap crack
+    if (SND.buf && SND.buf.noise) {
+      const nSrc = c.createBufferSource();
+      nSrc.buffer = SND.buf.noise;
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(3400, t);
+      bp.frequency.exponentialRampToValueAtTime(700, t + 0.08);
+      bp.Q.value = 1.4;
+      const ng = c.createGain();
+      ng.gain.setValueAtTime(0.65, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      nSrc.connect(bp);
+      bp.connect(ng);
+      ng.connect(SND.out);
+      nSrc.start(t);
+      nSrc.stop(t + 0.1);
+    }
+
+    // 2. Deep slow-mo "WASTED" cinematic sub-bass drop
+    const sub = c.createOscillator();
+    const sub2 = c.createOscillator();
+    const lp = c.createBiquadFilter();
+    const g = c.createGain();
+    sub.type = 'sine';
+    sub2.type = 'triangle';
+    sub.frequency.setValueAtTime(92, t + 0.03);
+    sub.frequency.exponentialRampToValueAtTime(32, t + 1.45);
+    sub2.frequency.setValueAtTime(138, t + 0.03);
+    sub2.frequency.exponentialRampToValueAtTime(48, t + 1.45);
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(260, t + 0.03);
+    lp.frequency.exponentialRampToValueAtTime(85, t + 1.45);
+    g.gain.setValueAtTime(0.001, t + 0.03);
+    g.gain.linearRampToValueAtTime(0.55, t + 0.09);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 1.55);
+    sub.connect(lp);
+    sub2.connect(lp);
+    lp.connect(g);
+    g.connect(SND.out);
+    sub.start(t + 0.03);
+    sub2.start(t + 0.03);
+    sub.stop(t + 1.6);
+    sub2.stop(t + 1.6);
+    SND.count++;
+  }
+
+  // Celebratory emerald-gold ascending chime on landing the catch at the rod
+  function playVictorySound() {
+    if (!SND.on) return;
+    const c = soundCtx();
+    if (!c) return;
+    const t = c.currentTime;
+    const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
+    notes.forEach((freq, idx) => {
+      const start = t + idx * 0.095;
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = idx === notes.length - 1 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      g.gain.setValueAtTime(0.001, start);
+      g.gain.linearRampToValueAtTime(idx === notes.length - 1 ? 0.24 : 0.16, start + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0008, start + (idx === notes.length - 1 ? 0.95 : 0.42));
+      osc.connect(g);
+      g.connect(SND.out);
+      osc.start(start);
+      osc.stop(start + 1.0);
+    });
+    SND.count++;
+  }
+
   return {
     SND,
     soundCtx,
@@ -261,5 +370,8 @@ export function createAudioEngine({ dragTeeth, onToggle }) {
     setSound,
     soundIdle,
     dragMix,
+    playWarningTick,
+    playEscapeSound,
+    playVictorySound,
   };
 }
