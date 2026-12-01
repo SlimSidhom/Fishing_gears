@@ -100,8 +100,8 @@ test('Yellowfin and Bluefin tuna challenge limits, tension state, and tuna-slaye
 });
 
 test('Offshore tuna casting rod curve handles 22 kgf load progressively with loadScaleKgf = 13.5', () => {
-  const lightRod = computeRodCurve({ pullKgf: 18.0, rodPitchDeg: 45, loadScaleKgf: 2.85 });
-  const tunaRod = computeRodCurve({ pullKgf: 18.0, rodPitchDeg: 45, loadScaleKgf: 13.5 });
-  assert.ok(tunaRod.bendAngleDeg > 18 && tunaRod.bendAngleDeg < 75, `Expected realistic offshore bend, got ${tunaRod.bendAngleDeg}`);
-  assert.ok(tunaRod.bendAngleDeg < lightRod.bendAngleDeg, 'XH tuna rod should flex less than finesse ML rod under identical 18 kgf pull');
+  const lightRod = computeRodCurve({ pullKgf: 18.0, loadScaleKgf: 2.85 });
+  const tunaRod = computeRodCurve({ pullKgf: 18.0, loadScaleKgf: 13.5 });
+  assert.ok(tunaRod.tipAngleDeg > 18 && tunaRod.tipAngleDeg < 75, `Expected realistic offshore bend, got ${tunaRod.tipAngleDeg}`);
+  assert.ok(tunaRod.tipAngleDeg < lightRod.tipAngleDeg, 'XH tuna rod should flex less than finesse ML rod under identical 18 kgf pull');
 });
