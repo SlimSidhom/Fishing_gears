@@ -117,7 +117,7 @@ test('STRIP_STEPS_I18N, BADGES_I18N, GROUPS_I18N, FISH_I18N, and BRAID_I18N have
   }
 
   const badgeIds = BADGES.map((b) => b.id);
-  assert.equal(badgeIds.length, 6);
+  assert.equal(badgeIds.length, 7);
   for (const lang of SUPPORTED_LANGS) {
     assert.deepEqual(Object.keys(BADGES_I18N[lang]).sort(), [...badgeIds].sort());
     for (const id of badgeIds) {

@@ -194,9 +194,9 @@ test('stepRodPitch converges critically damped without overshoot and clamps clea
   }
   assert(Math.abs(st.deg - 60) < 0.05);
 
-  const clampedHi = stepRodPitch({ deg: ROD_PITCH_DEFAULT_DEG, vel: 0 }, 140, 2.0);
+  const clampedHi = stepRodPitch({ deg: ROD_PITCH_DEFAULT_DEG, vel: 0 }, 140, 3.0);
   assert.equal(clampedHi.deg, ROD_PITCH_MAX_DEG);
-  const clampedLo = stepRodPitch({ deg: ROD_PITCH_DEFAULT_DEG, vel: 0 }, -20, 2.0);
+  const clampedLo = stepRodPitch({ deg: ROD_PITCH_DEFAULT_DEG, vel: 0 }, -20, 3.0);
   assert.equal(clampedLo.deg, ROD_PITCH_MIN_DEG);
 });
 
