@@ -273,8 +273,7 @@ button, input, select { font: inherit; color: inherit; }
   height: 8px;
   border-radius: 50%;
   background: var(--egi-bright);
-  box-shadow: 0 0 0 0 var(--egi-soft);
-  animation: pulse-dot 2.2s ease-out infinite;
+  box-shadow: 0 0 0 3px var(--egi-soft);
 }
 .eyebrow-pill {
   padding: 3px 8px;
@@ -2265,11 +2264,6 @@ kbd {
 }
 
 /* Keyframes */
-@keyframes pulse-dot {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--egi-bright) 55%, transparent); }
-  70% { box-shadow: 0 0 0 8px transparent; }
-  100% { box-shadow: 0 0 0 0 transparent; }
-}
 @keyframes pop-in {
   from { opacity: 0; transform: translateY(-6px) scale(.96); }
   to { opacity: 1; transform: translateY(0) scale(1); }
@@ -2489,12 +2483,14 @@ kbd {
 
 /* Reduced Motion Accessibility */
 @media (prefers-reduced-motion: reduce) {
+  /* No movement, but state changes still fade so feedback stays readable */
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-property: color, background-color, border-color, opacity, box-shadow !important;
+    transition-duration: .12s !important;
   }
-  .pin, .btn, .pill-btn, .dock-btn, .chip, .part, .dg-reel-hold { transition: none; }
+  .btn:hover:not(:disabled), .btn:active:not(:disabled), .pin:hover, .part:hover { transform: none; scale: none; }
 }
 
 /* Phones: lighter frosting. Every blurred layer re-samples the live 3D canvas
