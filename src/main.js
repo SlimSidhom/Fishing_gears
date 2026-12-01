@@ -2913,6 +2913,20 @@ function initViewer(ctx) {
     }
   });
 
+  // Render on demand: the scene redraws while something moves, for 1.5 s after any input, and at
+  // least once a second as a safety net. An idle reel no longer costs a full shadowed frame at 60 Hz.
+  let lastInput = performance.now();
+  let lastDraw = 0;
+  const wake = () => { lastInput = performance.now(); };
+  ['pointerdown', 'pointermove', 'wheel', 'keydown', 'input', 'click', 'touchstart'].forEach((ev) => {
+    window.addEventListener(ev, wake, { capture: true, passive: true });
+  });
+  window.addEventListener('resize', wake);
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) mq.addEventListener('change', wake);
+  }
+
   function frame(now) {
     const dt = Math.max(0, Math.min(0.25, (now - last) / 1000));
     last = now;
@@ -3112,10 +3126,19 @@ function initViewer(ctx) {
     cur.r += (goal.r - cur.r) * k;
     cur.theta += (goal.theta - cur.theta) * k;
     cur.phi += (goal.phi - cur.phi) * k;
-    applyCamera(state.demo ? GAME_FEEL : null);
-    renderer.render(scene, camera);
-    updatePins(moving);
-    updateScale();
+    const camMoving = Math.abs(goal.r - cur.r) > 1e-4 * Math.max(1, goal.r)
+      || Math.abs(goal.theta - cur.theta) > 1e-5 || Math.abs(goal.phi - cur.phi) > 1e-5
+      || cur.target.distanceToSquared(goal.target) > 1e-8;
+    const busy = state.demo || state.spin || manualReeling || state.castRun || moving || camMoving
+      || state.bail !== state.bailTarget || state.slack !== (state.bail > 0.5 ? 1 : 0)
+      || now - lastInput < 1500 || now - lastDraw > 1000;
+    if (busy) {
+      applyCamera(state.demo ? GAME_FEEL : null);
+      renderer.render(scene, camera);
+      updatePins(moving);
+      updateScale();
+      lastDraw = now;
+    }
     soundIdle(now);
     requestAnimationFrame(frame);
   }

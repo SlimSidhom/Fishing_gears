@@ -2489,3 +2489,12 @@ kbd {
   }
   .pin, .btn, .pill-btn, .dock-btn, .chip, .part, .dg-reel-hold { transition: none; }
 }
+
+/* Phones: lighter frosting. Every blurred layer re-samples the live 3D canvas
+   behind it, and wide radii cost the most on small GPUs. */
+@media (max-width: 760px) {
+  .panel, .dock, .topbar .pill-btn, .linechip, .badges-pop {
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+}
