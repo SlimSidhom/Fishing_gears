@@ -24,6 +24,7 @@ colors:
   status-warn: "#ffb020"
   status-danger: "#ff5b52"
   viz-pull: "#4a9aff"
+  fight-red: "#ff2a3e"
 typography:
   display:
     fontFamily: "Syne, Saira Condensed, sans-serif"
@@ -62,6 +63,7 @@ typography:
     letterSpacing: "-0.02em"
     fontFeature: "tnum"
 rounded:
+  hair: "2px"
   xs: "6px"
   sm: "9px"
   md: "12px"
@@ -148,6 +150,7 @@ Two accents on a deep, cool sea: Tide Teal carries state, Egi Orange carries act
 ### Status and data
 - **Warn** (`{colors.status-warn}`) and **Danger** (`{colors.status-danger}`) are reserved for fight and failure states and always ship with a label.
 - **Viz Pull** (`{colors.viz-pull}`) is the fish-pull line in charts; the drag line is teal and the slip wash is orange.
+- **Fight Red** (`{colors.fight-red}`) is the fight overlay's danger vignette and failure banner only, always as one hue at varying alpha (the `--fight-red` channel token).
 
 ### Named Rules
 **The Two Accents Rule.** Teal means "on, selected, here". Orange means "act, it's happening". No third accent; status colours are not decoration.
@@ -201,7 +204,7 @@ Layered and lit. Panels and chips are frosted glass (translucent surface, 12–1
 
 ## Shapes
 
-Rounded but technical. Controls use gently rounded corners (9px), the panel 16px, smaller insets 6–12px. Anything that floats alone on the stage (dock, pills, chips, the line chip) is a full pill (999px). Part numbers and markers are circles. The panel carries a 3.5px teal-to-orange stripe across its top edge.
+Rounded but technical, on one radius scale (`--r-hair` 2px, `--r-xs` 6px, `--r-sm` 9px, `--r-md` 12px, `--r-lg` 16px, `--r-pill`). Controls use `--r-sm`, the panel `--r-lg`, smaller insets `--r-xs` to `--r-md`. Anything that floats alone on the stage (dock, pills, chips, the line chip) is a full pill (999px). Part numbers and markers are circles. The panel carries a 3.5px teal-to-orange stripe across its top edge.
 
 ## Components
 

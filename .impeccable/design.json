@@ -198,6 +198,21 @@
           "#b7d7ff",
           "#e4f0ff"
         ]
+      },
+      "fight-red": {
+        "role": "status",
+        "displayName": "Fight Red",
+        "canonical": "#ff2a3e",
+        "tonalRamp": [
+          "#4d0d13",
+          "#801522",
+          "#b31d2b",
+          "#e02536",
+          "#ff4859",
+          "#ff7581",
+          "#ffa4ac",
+          "#ffd6d9"
+        ]
       }
     },
     "typographyMeta": {
