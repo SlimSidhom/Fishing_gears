@@ -329,7 +329,7 @@ test('dropping rod rapidly without reeling warns slack-line, while clean Lift ->
   }, 0.1);
   assert.equal(ch.pumpState, 'lifted');
 
-  stepFightChallenge(ch, {
+  const pumpRes = stepFightChallenge(ch, {
     species: 'bass',
     pullKgf: 1.15,
     dragLimitKgf: 2.2,
@@ -341,6 +341,53 @@ test('dropping rod rapidly without reeling warns slack-line, while clean Lift ->
     rodPitchDeg: 18,
     rodPitchVelDegS: -40,
   }, 0.1);
+  assert.equal(pumpRes.justCompletedPump, true);
   assert.equal(ch.pumpCount, 1);
   assert.equal(ch.pumpState, 'ready');
+});
+
+test('surge reaction grace softens initial 220 ms reel overlap and emits justEnteredTelegraph signal', () => {
+  const ch = createFightChallenge();
+  beginFightSurge(ch, 10);
+
+  // Brief reaction overlap during first 0.10 s of a surge stays gentler than sustained reeling
+  stepFightChallenge(ch, {
+    species: 'bass',
+    pullKgf: 3.2,
+    dragLimitKgf: 2.0,
+    slipSpeedMs: 1.0,
+    fishDistM: 10,
+    lineLeftM: 150,
+    reeling: true,
+    running: true,
+    rodPitchDeg: 45,
+  }, 0.10);
+  const graceStress = ch.stress;
+  assert(graceStress > 0 && graceStress < 10, `expected gentle grace stress, got ${graceStress}`);
+
+  // Past 0.22 s reaction window, continued reeling against surge builds full stress rapidly
+  stepFightChallenge(ch, {
+    species: 'bass',
+    pullKgf: 3.2,
+    dragLimitKgf: 2.0,
+    slipSpeedMs: 1.0,
+    fishDistM: 10,
+    lineLeftM: 150,
+    reeling: true,
+    running: true,
+    rodPitchDeg: 45,
+  }, 0.15);
+  const beforeFull = ch.stress;
+  stepFightChallenge(ch, {
+    species: 'bass',
+    pullKgf: 3.2,
+    dragLimitKgf: 2.0,
+    slipSpeedMs: 1.0,
+    fishDistM: 10,
+    lineLeftM: 150,
+    reeling: true,
+    running: true,
+    rodPitchDeg: 45,
+  }, 0.10);
+  assert((ch.stress - beforeFull) > graceStress * 2.0, 'expected full reel danger after grace window');
 });

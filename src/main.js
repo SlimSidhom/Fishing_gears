@@ -22,6 +22,15 @@ import {
   resetFightChallenge,
   stepFightChallenge,
 } from './physics/fight-challenge.js';
+import {
+  addCameraTrauma,
+  consumeFixedSteps,
+  createGameFeelState,
+  resetGameFeel,
+  stepGameFeelVisuals,
+  triggerHitStop,
+  triggerPumpCallout,
+} from './physics/game-feel.js';
 import { createSceneContext } from './engine/scene.js';
 import { createAudioEngine } from './engine/audio.js';
 import {
@@ -100,6 +109,7 @@ const dockEl = document.getElementById('dock');
 const toastEl = document.getElementById('toast');
 const dangerVignetteEl = document.getElementById('danger-vignette');
 const fightHudPillEl = document.getElementById('fight-hud-pill');
+const pumpCalloutEl = document.getElementById('pump-callout');
 const rodPitchHudEl = document.getElementById('rod-pitch-hud');
 const rpDegEl = document.getElementById('rp-deg');
 const rpZoneEl = document.getElementById('rp-zone');
@@ -359,7 +369,7 @@ function initViewer(ctx) {
     p.material.emissive.setHex(c).multiplyScalar(0.22);
   }
 
-  function drawLine(pts, freeLineStartIdx = -1) {
+  function drawLine(pts, count, freeLineStartIdx = -1) {
     let used = 0;
     const isFightDemo = state.demo && freeLineStartIdx >= 0;
     const rodRadius = isFightDemo ? Math.max(0.038, Math.min(0.11, cur.r * 0.00018)) : 0.035;
@@ -367,7 +377,7 @@ function initViewer(ctx) {
 
     if (isFightDemo) {
       let accM = LINE.m;
-      for (let k = 0; k < pts.length - 1 && used < pieces.length; k++) {
+      for (let k = 0; k < count - 1 && used < pieces.length; k++) {
         const a = pts[k];
         const b = pts[k + 1];
         const segUnits = a.distanceTo(b);
@@ -396,7 +406,7 @@ function initViewer(ctx) {
     const next = (Math.floor(LINE.m / SECTION) + 1) * SECTION;
     const edgeCm = (next - LINE.m) * 100;
     let acc = 0;
-    for (let k = 0; k < pts.length - 1; k++) {
+    for (let k = 0; k < count - 1; k++) {
       const a = pts[k];
       const b = pts[k + 1];
       const l = a.distanceTo(b);
@@ -728,7 +738,25 @@ function initViewer(ctx) {
     playWarningTick,
     playEscapeSound,
     playVictorySound,
+    playSurgeSplash,
+    playTelegraphCue,
+    playPumpCue,
   } = audio;
+
+  const GAME_FEEL = createGameFeelState();
+
+  function syncPumpCallout() {
+    if (!pumpCalloutEl) return;
+    if (!state.demo || CHALLENGE.outcome || GAME_FEEL.pumpCalloutTimer <= 0) {
+      pumpCalloutEl.hidden = true;
+      return;
+    }
+    const text = GAME_FEEL.pumpCalloutCount > 1
+      ? i18n.t('pumpCalloutCombo', { count: GAME_FEEL.pumpCalloutCount })
+      : i18n.t('pumpCalloutSingle');
+    if (pumpCalloutEl.textContent !== text) pumpCalloutEl.textContent = text;
+    pumpCalloutEl.hidden = false;
+  }
   document.getElementById('btn-sound').setAttribute('aria-pressed', String(SND.on));
   document.getElementById('btn-sound').addEventListener('click', () => setSound(!SND.on));
 
@@ -1878,6 +1906,9 @@ function initViewer(ctx) {
     stopDrag(true);
     overlayDismissed = false;
     playEscapeSound();
+    triggerHitStop(GAME_FEEL, 0.075, reduceMotion);
+    addCameraTrauma(GAME_FEEL, 0.72, reduceMotion);
+    syncPumpCallout();
     renderFightOverlay();
     syncFightHudAndDanger();
     say(`${i18n.t('overlayEscapedTitle')}. ${foReason ? foReason.textContent : ''}`);
@@ -1918,6 +1949,9 @@ function initViewer(ctx) {
     if (rec.badge) showToast(rec.badge);
     if (rec.extraBadge) setTimeout(() => showToast(rec.extraBadge), 1800);
     playVictorySound();
+    triggerHitStop(GAME_FEEL, 0.05, reduceMotion);
+    addCameraTrauma(GAME_FEEL, 0.28, reduceMotion);
+    syncPumpCallout();
     renderFightOverlay();
     syncFightHudAndDanger();
     const vc = i18n.verdictCopy(DRAG.verdict);
@@ -2013,6 +2047,8 @@ function initViewer(ctx) {
     } else {
       cancelDragRun();
       clearRodPitchInputs();
+      resetGameFeel(GAME_FEEL);
+      syncPumpCallout();
       ROD_PITCH.retrieveMult = 1.0;
       setRodPitchTarget(0, true);
       overlayDismissed = false;
@@ -2069,6 +2105,8 @@ function initViewer(ctx) {
   function restoreDragFill() {
     resetDragRun();
     clearRodPitchInputs();
+    resetGameFeel(GAME_FEEL);
+    syncPumpCallout();
     if (state.demo) setRodPitchTarget(ROD_PITCH_DEFAULT_DEG, true);
     overlayDismissed = false;
     resetFightChallenge(CHALLENGE, DRAG.startDist);
@@ -2086,6 +2124,10 @@ function initViewer(ctx) {
     marine.setSpecies(DRAG.fish);
     DRAG.run = true;
     DRAG.status = state.bailCaptured ? 'Holding' : 'Closing bail';
+    const surgeAmp = DRAG.fish === 'bass' ? 1.0 : DRAG.fish === 'bigsquid' ? 0.75 : 0.45;
+    playSurgeSplash(surgeAmp);
+    addCameraTrauma(GAME_FEEL, 0.22 + surgeAmp * 0.16, reduceMotion);
+    triggerHitStop(GAME_FEEL, 0.035, reduceMotion);
     updateDragReadouts();
     drawDragChart();
   }
@@ -2108,6 +2150,10 @@ function initViewer(ctx) {
     marine.setSpecies(DRAG.fish);
     DRAG.run = true;
     DRAG.status = state.bailCaptured ? 'Holding' : 'Closing bail';
+    const surgeAmp = DRAG.fish === 'bass' ? 1.0 : DRAG.fish === 'bigsquid' ? 0.75 : 0.45;
+    playSurgeSplash(surgeAmp);
+    addCameraTrauma(GAME_FEEL, 0.24 + surgeAmp * 0.16, reduceMotion);
+    triggerHitStop(GAME_FEEL, 0.04, reduceMotion);
     renderFightOverlay();
     syncFightHudAndDanger();
     updateDragReadouts();
@@ -2777,7 +2823,7 @@ function initViewer(ctx) {
       }
     }
 
-    drawLine(LP.slice(0, n), freeLineStartIdx);
+    drawLine(LP, n, freeLineStartIdx);
     let len = 0;
     for (let k = tagStart; k + 1 < n && len < tagSpanLimit; k++) len += LP[k].distanceTo(LP[k + 1]);
     len = Math.min(tagSpanLimit, len);
@@ -2870,41 +2916,53 @@ function initViewer(ctx) {
   function frame(now) {
     const dt = Math.max(0, Math.min(0.25, (now - last) / 1000));
     last = now;
-    const count = Math.max(1, Math.ceil(dt * 120));
+    const elapsed = now / 1000;
     const manualReeling = state.manualAngle > 0 || stepRemaining > 0;
-    if (state.demo && !CHALLENGE.outcome && dt > 0) {
-      const pitchKeyDir = (ROD_PITCH.keyUp || ROD_PITCH.btnUp ? 1 : 0) - (ROD_PITCH.keyDown || ROD_PITCH.btnDown ? 1 : 0);
-      if (pitchKeyDir !== 0) {
-        setRodPitchTarget(ROD_PITCH.targetDeg + pitchKeyDir * 56 * dt, false);
+    const fixed = consumeFixedSteps(GAME_FEEL, dt);
+
+    // Fixed-rate 60 Hz deterministic simulation ticks (respecting hit-stop freeze on impacts)
+    if (fixed.steps > 0) {
+      const stepDt = fixed.stepDt;
+      const manualPerStep = state.manualAngle / fixed.steps;
+      for (let s = 0; s < fixed.steps; s++) {
+        if (state.demo && !CHALLENGE.outcome) {
+          const pitchKeyDir = (ROD_PITCH.keyUp || ROD_PITCH.btnUp ? 1 : 0) - (ROD_PITCH.keyDown || ROD_PITCH.btnDown ? 1 : 0);
+          if (pitchKeyDir !== 0) {
+            setRodPitchTarget(ROD_PITCH.targetDeg + pitchKeyDir * 56 * stepDt, false);
+          }
+          stepRodPitch(ROD_PITCH, ROD_PITCH.targetDeg, stepDt, ROD_PITCH);
+          applyRootPitch(ROD_PITCH.deg);
+        } else if (state.demo) {
+          ROD_PITCH.vel = 0;
+          ROD_PITCH.retrieveMult = 1.0;
+        }
+        if (!(state.demo && CHALLENGE.outcome)) {
+          // Two 120 Hz substeps per 60 Hz fixed tick for smooth high-speed spool & drag integration
+          simulateStep(stepDt * 0.5, manualPerStep * 0.5);
+          simulateStep(stepDt * 0.5, manualPerStep * 0.5);
+        }
       }
-      stepRodPitch(ROD_PITCH, ROD_PITCH.targetDeg, dt, ROD_PITCH);
-      applyRootPitch(ROD_PITCH.deg);
-    } else if (state.demo) {
-      ROD_PITCH.vel = 0;
-      ROD_PITCH.retrieveMult = 1.0;
-    }
-    if (dt > 0 && !(state.demo && CHALLENGE.outcome)) {
-      for (let s = 0; s < count; s++) simulateStep(dt / count, state.manualAngle / count);
       state.manualAngle = 0;
     }
+
     if (!DRAG.run && SND.drag) stopDrag();
     if (state.demo) {
-      const elapsed = now / 1000;
       const currentLimit = dragLimit(DRAG.kg, LINE.rFull, packRadius(), DRAG.omega > 0);
       const reelLoad = DRAG.fish === 'bass' ? 1.15 : DRAG.fish === 'bigsquid' ? 0.75 : 0.45;
       const isEscaped = CHALLENGE.outcome === 'escaped';
       const isWon = CHALLENGE.outcome === 'won';
       const isReelingNow = state.demoReeling || state.spin || manualReeling;
+      const simDt = fixed.simDt;
 
-      // Pump & Wind kinematics: lifting pulls the fish in using rod leverage; lowering while reeling boosts retrieve speed
-      const pumpStep = !CHALLENGE.outcome
+      // Pump & Wind kinematics run on deterministic fixed simDt
+      const pumpStep = !CHALLENGE.outcome && simDt > 0
         ? computePumpStep({
             pitchDeg: ROD_PITCH.deg,
             pitchVelDegS: ROD_PITCH.vel,
             reeling: isReelingNow,
             running: DRAG.run,
             fishDistM: DRAG.fishDist,
-            dt,
+            dt: simDt,
           })
         : { liftGainM: 0, retrieveMultiplier: 1.0, pumpLoadKgf: 0 };
       ROD_PITCH.retrieveMult = pumpStep.retrieveMultiplier;
@@ -2935,21 +2993,32 @@ function initViewer(ctx) {
       // Dramatic GTA-style slow-mo time dilation during the first 2.2 s of the fish escape animation!
       const challengeDt = isEscaped
         ? dt * (CHALLENGE.escapeElapsed < 2.2 ? 0.34 : 0.68)
-        : dt;
+        : simDt;
 
-      const chStep = stepFightChallenge(CHALLENGE, {
-        species: DRAG.fish,
-        pullKgf: DRAG.run ? DRAG.pull : fightPull,
-        dragLimitKgf: currentLimit,
-        slipSpeedMs: DRAG.v,
-        fishDistM: DRAG.fishDist,
-        lineLeftM: LINE.m,
-        reeling: isReelingNow,
-        running: DRAG.run,
-        rodPitchDeg: ROD_PITCH.deg,
-        rodPitchVelDegS: ROD_PITCH.vel,
-      }, challengeDt);
+      const chStep = challengeDt > 0
+        ? stepFightChallenge(CHALLENGE, {
+            species: DRAG.fish,
+            pullKgf: DRAG.run ? DRAG.pull : fightPull,
+            dragLimitKgf: currentLimit,
+            slipSpeedMs: DRAG.v,
+            fishDistM: DRAG.fishDist,
+            lineLeftM: LINE.m,
+            reeling: isReelingNow,
+            running: DRAG.run,
+            rodPitchDeg: ROD_PITCH.deg,
+            rodPitchVelDegS: ROD_PITCH.vel,
+          }, challengeDt)
+        : { triggerNextSurge: false, justWon: false, justEscaped: false, justCompletedPump: false, justEnteredTelegraph: false };
 
+      if (chStep.justCompletedPump && !CHALLENGE.outcome) {
+        playPumpCue(CHALLENGE.pumpCount);
+        triggerPumpCallout(GAME_FEEL, CHALLENGE.pumpCount);
+        addCameraTrauma(GAME_FEEL, 0.15, reduceMotion);
+      }
+      if (chStep.justEnteredTelegraph && !CHALLENGE.outcome) {
+        playTelegraphCue();
+        addCameraTrauma(GAME_FEEL, 0.16, reduceMotion);
+      }
       if (CHALLENGE.stress >= 60 && CHALLENGE.stressRate > 0 && !CHALLENGE.outcome) {
         playWarningTick(CHALLENGE.stress);
       }
@@ -2962,7 +3031,15 @@ function initViewer(ctx) {
       }
 
       const nowEscaped = CHALLENGE.outcome === 'escaped';
-      const marineDt = nowEscaped ? dt * (CHALLENGE.escapeElapsed < 2.2 ? 0.34 : 0.68) : dt;
+      const marineDt = fixed.frozen ? 0 : (nowEscaped ? dt * (CHALLENGE.escapeElapsed < 2.2 ? 0.34 : 0.68) : dt);
+
+      stepGameFeelVisuals(GAME_FEEL, {
+        dt,
+        slipSpeedMs: nowEscaped ? 0 : DRAG.v,
+        pullKgf: nowEscaped ? 0 : fightPull,
+        running: !nowEscaped && DRAG.run,
+        reduceMotion,
+      });
 
       getWorldRodTip(rodTipWorldTmp);
       marine.update({
@@ -2981,7 +3058,7 @@ function initViewer(ctx) {
       });
       marine.getCreaturePosition(fishPosTmp);
       rod.update({
-        dt,
+        dt: fixed.frozen ? 0 : dt,
         elapsed,
         pullKgf: nowEscaped ? 0 : fightPull,
         slipSpeedMs: nowEscaped ? 0 : DRAG.v,
@@ -2990,6 +3067,7 @@ function initViewer(ctx) {
       });
 
       syncRodPitchHud();
+      syncPumpCallout();
       syncFightHudAndDanger();
 
       if (DRAG.view === 'fish' && !cameraUserPanned && !drag && pointers.size === 0) {
@@ -3034,7 +3112,7 @@ function initViewer(ctx) {
     cur.r += (goal.r - cur.r) * k;
     cur.theta += (goal.theta - cur.theta) * k;
     cur.phi += (goal.phi - cur.phi) * k;
-    applyCamera();
+    applyCamera(state.demo ? GAME_FEEL : null);
     renderer.render(scene, camera);
     updatePins(moving);
     updateScale();
@@ -3081,6 +3159,7 @@ function initViewer(ctx) {
     DRAG,
     CHALLENGE,
     ROD_PITCH,
+    GAME_FEEL,
     setRodPitchTarget,
     startRodPump,
     stopRodPump,

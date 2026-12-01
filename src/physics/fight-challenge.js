@@ -12,6 +12,8 @@
  */
 
 export const LANDED_DIST_M = 0.5;
+// Human-reaction grace window (s) at the start of a surge so releasing Reel promptly never feels cheap
+export const SURGE_REACTION_GRACE_S = 0.22;
 
 export const SPECIES_LIMITS = Object.freeze({
   squid: Object.freeze({
@@ -54,6 +56,7 @@ export function createFightChallenge() {
     outcome: null,          // null | 'won' | 'escaped'
     failReason: null,       // null | 'drag-too-strong' | 'reeled-against-push' | 'high-stick' | 'rod-too-low' | 'slack-line' | 'spooled'
     phaseTimer: 0,          // seconds elapsed in current rest / telegraph phase
+    surgeElapsed: 0,        // seconds elapsed in the current surge (used for reaction grace)
     surgeCount: 0,          // number of surges launched in this fight
     pumpCount: 0,           // clean Lift -> Drop & Reel pump cycles completed
     pumpState: 'ready',     // 'ready' | 'lifted'
@@ -77,6 +80,7 @@ export function resetFightChallenge(ch, startDistM = 10) {
   ch.outcome = null;
   ch.failReason = null;
   ch.phaseTimer = 0;
+  ch.surgeElapsed = 0;
   ch.surgeCount = 0;
   ch.pumpCount = 0;
   ch.pumpState = 'ready';
@@ -98,6 +102,7 @@ export function beginFightSurge(ch, currentDistM = 10) {
   ch.active = true;
   ch.phase = 'surge';
   ch.phaseTimer = 0;
+  ch.surgeElapsed = 0;
   ch.surgeCount += 1;
   ch.maxDistM = Math.max(ch.maxDistM, Math.max(0, Number(currentDistM) || 0));
   return ch;
@@ -132,7 +137,13 @@ export function enterFightRest(ch) {
  */
 export function stepFightChallenge(ch, input, dt) {
   const safeDt = Math.max(0, Number.isFinite(dt) ? dt : 0);
-  const result = { triggerNextSurge: false, justWon: false, justEscaped: false };
+  const result = {
+    triggerNextSurge: false,
+    justWon: false,
+    justEscaped: false,
+    justCompletedPump: false,
+    justEnteredTelegraph: false,
+  };
 
   if (ch.outcome === 'escaped') {
     ch.escapeElapsed += safeDt;
@@ -159,6 +170,8 @@ export function stepFightChallenge(ch, input, dt) {
 
   if (ch.active) {
     ch.fightElapsed += safeDt;
+    if (running) ch.surgeElapsed = (ch.surgeElapsed || 0) + safeDt;
+    else ch.surgeElapsed = 0;
     ch.peakPull = Math.max(ch.peakPull, pull);
     ch.maxDistM = Math.max(ch.maxDistM, fishDist);
 
@@ -169,6 +182,7 @@ export function stepFightChallenge(ch, input, dt) {
       } else if (ch.pumpState === 'lifted' && reeling && rodPitchDeg <= 24) {
         ch.pumpCount = (ch.pumpCount || 0) + 1;
         ch.pumpState = 'ready';
+        result.justCompletedPump = true;
       }
     }
   }
@@ -205,8 +219,10 @@ export function stepFightChallenge(ch, input, dt) {
   let reelDangerRate = 0;
   if (reeling && fishPushingHard) {
     // Reeling against a surging / drag-stripping fish rips the hook loose or shocks the leader!
+    // Brief reaction grace (220 ms) right as a surge starts scales danger gently so human reflexes feel fair.
+    const graceScale = ch.surgeElapsed < SURGE_REACTION_GRACE_S ? 0.35 : 1.0;
     const pushRatio = Math.max(1.0, pull / Math.max(0.2, limits.pushThresholdKgf));
-    reelDangerRate = Math.min(155, 82 + (pushRatio - 1) * 44 + slip * 22);
+    reelDangerRate = Math.min(155, (82 + (pushRatio - 1) * 44 + slip * 22) * graceScale);
   }
 
   let dragDangerRate = 0;
@@ -299,12 +315,14 @@ export function stepFightChallenge(ch, input, dt) {
       if (ch.phaseTimer >= limits.restDurationS) {
         ch.phase = 'telegraph';
         ch.phaseTimer = 0;
+        result.justEnteredTelegraph = true;
       }
     } else if (ch.phase === 'telegraph') {
       ch.phaseTimer += safeDt;
       if (ch.phaseTimer >= limits.telegraphDurationS) {
         ch.phase = 'surge';
         ch.phaseTimer = 0;
+        ch.surgeElapsed = 0;
         ch.surgeCount += 1;
         result.triggerNextSurge = true;
       }

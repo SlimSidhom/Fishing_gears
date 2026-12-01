@@ -169,14 +169,38 @@ export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
     return a + Math.PI * 2 * Math.round((ref - a) / (Math.PI * 2));
   }
 
-  function applyCamera() {
+  const shakeTargetTmp = new T.Vector3();
+  const BASE_FOV = 30;
+  let appliedFov = BASE_FOV;
+
+  function applyCamera(feel) {
+    const sx = feel && Number.isFinite(feel.shakeX) ? feel.shakeX : 0;
+    const sy = feel && Number.isFinite(feel.shakeY) ? feel.shakeY : 0;
+    const sr = feel && Number.isFinite(feel.shakeRoll) ? feel.shakeRoll : 0;
+    const fovOff = feel && Number.isFinite(feel.fovOffset) ? feel.fovOffset : 0;
+
+    // Dirty-flag FOV update so projection matrix only recalculates when surge FOV changes meaningfully
+    const nextFov = BASE_FOV + fovOff;
+    if (Math.abs(nextFov - appliedFov) > 0.015) {
+      appliedFov = nextFov;
+      camera.fov = nextFov;
+      camera.updateProjectionMatrix();
+    }
+
     const sp = Math.sin(cur.phi);
-    camera.position.set(
-      cur.target.x + cur.r * sp * Math.sin(cur.theta),
-      cur.target.y + cur.r * Math.cos(cur.phi),
-      cur.target.z + cur.r * sp * Math.cos(cur.theta)
+    const amp = cur.r * 0.014;
+    shakeTargetTmp.set(
+      cur.target.x + sx * amp * 0.45,
+      cur.target.y + sy * amp * 0.65,
+      cur.target.z
     );
-    camera.lookAt(cur.target);
+    camera.position.set(
+      shakeTargetTmp.x + cur.r * sp * Math.sin(cur.theta),
+      shakeTargetTmp.y + cur.r * Math.cos(cur.phi),
+      shakeTargetTmp.z + cur.r * sp * Math.cos(cur.theta)
+    );
+    camera.lookAt(shakeTargetTmp);
+    if (sr !== 0) camera.rotateZ(sr);
     camera.updateMatrixWorld();
   }
 

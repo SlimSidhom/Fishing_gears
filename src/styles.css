@@ -800,7 +800,7 @@ kbd {
 .fight-hud-pill {
   position: absolute;
   z-index: 8;
-  top: calc(162px + env(safe-area-inset-top, 0px));
+  top: calc(216px + env(safe-area-inset-top, 0px));
   left: calc((100% - var(--panel-w) - var(--gutter-r)) / 2);
   transform: translateX(-50%);
   max-width: min(460px, calc(100% - var(--panel-w) - var(--gutter-l) - var(--gutter-r) - 24px));
@@ -845,6 +845,32 @@ kbd {
   color: #ffffff;
   box-shadow: 0 6px 28px rgba(255, 38, 60, 0.52);
   animation: hud-danger-shake .36s ease-in-out infinite alternate;
+}
+
+/* Same-frame Pump & Wind combo feedback callout */
+.pump-callout {
+  position: absolute;
+  z-index: 9;
+  top: calc(260px + env(safe-area-inset-top, 0px));
+  left: calc((100% - var(--panel-w) - var(--gutter-r)) / 2);
+  transform: translateX(-50%);
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: 1.5px solid var(--accent-bright);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 34%, var(--surface-solid)), var(--surface-elev));
+  color: var(--accent-bright);
+  font: 800 12.5px/1.1 var(--font-display);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  box-shadow: var(--shadow-md), 0 0 24px var(--accent-glow);
+  pointer-events: none;
+  white-space: nowrap;
+  animation: pump-pop .32s var(--spring) both;
+}
+.pump-callout[hidden] { display: none; }
+@keyframes pump-pop {
+  from { opacity: 0; transform: translate(-50%, 10px) scale(.86); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
 
 /* Floating Vertical Rod Pitch Control (Drag Demo only, left edge of 3D stage) */

@@ -360,6 +360,101 @@ export function createAudioEngine({ dragTeeth, onToggle }) {
     SND.count++;
   }
 
+  // Layered water surge splash / tail kick with 4 randomized variations (avoids repetition)
+  let splashVar = 0;
+  function playSurgeSplash(intensity = 0.7) {
+    if (!SND.on) return;
+    const c = soundCtx();
+    if (!c) return;
+    const t = c.currentTime;
+    const amp = Math.max(0.25, Math.min(1, Number(intensity) || 0.7));
+    const v = splashVar++ % 4;
+    const freqMul = [0.92, 1.0, 1.09, 0.96][v];
+
+    // 1. Body water thump (sub-splash impact)
+    const thump = c.createOscillator();
+    const tg = c.createGain();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(145 * freqMul, t);
+    thump.frequency.exponentialRampToValueAtTime(48 * freqMul, t + 0.14);
+    tg.gain.setValueAtTime(0.001, t);
+    tg.gain.linearRampToValueAtTime(0.20 * amp, t + 0.012);
+    tg.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    thump.connect(tg);
+    tg.connect(SND.out);
+    thump.start(t);
+    thump.stop(t + 0.18);
+
+    // 2. Frothy spray tail (band-passed noise sweep)
+    if (SND.buf && SND.buf.noise) {
+      const nSrc = c.createBufferSource();
+      nSrc.buffer = SND.buf.noise;
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 1.1;
+      bp.frequency.setValueAtTime(1950 * freqMul, t);
+      bp.frequency.exponentialRampToValueAtTime(620 * freqMul, t + 0.24);
+      const ng = c.createGain();
+      ng.gain.setValueAtTime(0.001, t);
+      ng.gain.linearRampToValueAtTime(0.22 * amp, t + 0.018);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+      nSrc.connect(bp);
+      bp.connect(ng);
+      ng.connect(SND.out);
+      nSrc.start(t, (v * 0.37) % 1.4, 0.28);
+    }
+    SND.count++;
+  }
+
+  // Distinct double low-pulse anticipation cue when the catch telegraphs a counter-surge
+  function playTelegraphCue() {
+    if (!SND.on) return;
+    const c = soundCtx();
+    if (!c) return;
+    const t = c.currentTime;
+    [0, 0.13].forEach((offset, idx) => {
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = 'triangle';
+      const hz = idx === 0 ? 220 : 277.18;
+      osc.frequency.setValueAtTime(hz, t + offset);
+      osc.frequency.exponentialRampToValueAtTime(hz * 0.88, t + offset + 0.09);
+      g.gain.setValueAtTime(0.001, t + offset);
+      g.gain.linearRampToValueAtTime(0.13, t + offset + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + offset + 0.1);
+      osc.connect(g);
+      g.connect(SND.out);
+      osc.start(t + offset);
+      osc.stop(t + offset + 0.11);
+    });
+    SND.count++;
+  }
+
+  // Ascending pentatonic harmonic reward cue when completing a clean Lift -> Drop & Reel pump
+  function playPumpCue(pumpCount = 1) {
+    if (!SND.on) return;
+    const c = soundCtx();
+    if (!c) return;
+    const t = c.currentTime;
+    const scale = [392.0, 440.0, 523.25, 587.33, 659.25, 783.99];
+    const baseIdx = Math.min(scale.length - 2, Math.max(0, (Math.round(pumpCount) || 1) - 1));
+    [scale[baseIdx], scale[baseIdx + 1]].forEach((freq, i) => {
+      const start = t + i * 0.065;
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      g.gain.setValueAtTime(0.001, start);
+      g.gain.linearRampToValueAtTime(0.14, start + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0008, start + 0.22);
+      osc.connect(g);
+      g.connect(SND.out);
+      osc.start(start);
+      osc.stop(start + 0.24);
+    });
+    SND.count++;
+  }
+
   return {
     SND,
     soundCtx,
@@ -373,5 +468,8 @@ export function createAudioEngine({ dragTeeth, onToggle }) {
     playWarningTick,
     playEscapeSound,
     playVictorySound,
+    playSurgeSplash,
+    playTelegraphCue,
+    playPumpCue,
   };
 }
