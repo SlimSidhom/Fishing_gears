@@ -217,7 +217,8 @@ export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
     box.getBoundingSphere(sph);
     home.target.copy(sph.center);
     home.target.y += 0.85;
-    home.r = Math.min(R_MAX, fitRadius(sph.radius * 1.02));
+    // Phones frame the reel tighter: the whole-scene sphere includes the rod section and leaves the reel tiny
+    home.r = Math.min(R_MAX, fitRadius(sph.radius * (view.compact ? 0.8 : 1.02)));
     fitShadow(sph.center, sph.radius * 1.05);
     studioFloor.position.set(sph.center.x, box.min.y - 0.45, sph.center.z);
     const span = Math.max(16, sph.radius * 2.25);
@@ -284,7 +285,11 @@ export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
       freeW = Math.max(200, pr.left - ar.left);
       view.offX = (w - freeW) / 2;
     } else {
-      const top = tr.bottom - ar.top;
+      // Phones: the line chip sits under the title, and the reel is framed below it
+      lineEl.style.bottom = 'auto';
+      lineEl.style.top = Math.round(tr.bottom - ar.top + 8) + 'px';
+      const chipH = lineEl.hidden ? 0 : lineEl.offsetHeight + 8;
+      const top = tr.bottom - ar.top + chipH;
       const bottom = pr.top - ar.top;
       freeH = Math.max(160, bottom - top);
       view.offY = (h - (top + bottom)) / 2;
@@ -292,9 +297,10 @@ export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
     view.fx = freeW / h;
     view.fy = freeH / h;
     const isDesktop = pr.height > h * 0.6;
+    view.compact = !isDesktop;
     const sb = isDesktop ? 18 : Math.round(ar.bottom - pr.top + 10);
     scaleEl.style.bottom = sb + 'px';
-    lineEl.style.bottom = (sb + (isDesktop ? 56 : 34)) + 'px';
+    if (isDesktop) { lineEl.style.top = ''; lineEl.style.bottom = (sb + 56) + 'px'; }
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.setViewOffset(w, h, view.offX, view.offY, w, h);

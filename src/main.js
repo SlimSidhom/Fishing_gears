@@ -578,7 +578,7 @@ function initViewer(ctx) {
     xray: false,
     spin: false,
     demoReeling: false,
-    pins: true,
+    pins: !(window.matchMedia && window.matchMedia('(max-width: 760px)').matches),   // phones start with labels off
     explode: 0,
     angle: 0,
     speed: 0.5,
@@ -696,7 +696,7 @@ function initViewer(ctx) {
           card.classList.toggle('is-unlocked', b.unlocked);
           card.setAttribute('data-unlocked', String(b.unlocked));
           const copy = i18n.badgeCopy(b.id);
-          const h4 = card.querySelector('h4');
+          const h4 = card.querySelector('h3');
           const p = card.querySelector('p');
           if (h4) h4.textContent = copy.title;
           if (p) p.textContent = copy.desc;
@@ -2767,6 +2767,7 @@ function initViewer(ctx) {
     if (stepButton.textContent !== label) stepButton.textContent = label;
   }
 
+  document.getElementById('btn-pins').setAttribute('aria-pressed', String(state.pins));
   document.getElementById('btn-pins').addEventListener('click', (e) => {
     state.pins = !state.pins;
     e.currentTarget.setAttribute('aria-pressed', String(state.pins));
@@ -3110,6 +3111,7 @@ function initViewer(ctx) {
   }
 
   let resizeQueued = false;
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => resizeSoon());
   function resizeSoon() {
     if (resizeQueued) return;
     resizeQueued = true;
@@ -3163,6 +3165,20 @@ function initViewer(ctx) {
       clearRodPitchInputs();
     }
   });
+
+  // Render on demand: the scene redraws while something moves, for 1.5 s after any input, and at
+  // least once a second as a safety net. An idle reel no longer costs a full shadowed frame at 60 Hz.
+  let lastInput = performance.now();
+  let lastDraw = 0;
+  const wake = () => { lastInput = performance.now(); };
+  ['pointerdown', 'pointermove', 'wheel', 'keydown', 'input', 'click', 'touchstart'].forEach((ev) => {
+    window.addEventListener(ev, wake, { capture: true, passive: true });
+  });
+  window.addEventListener('resize', wake);
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) mq.addEventListener('change', wake);
+  }
 
   function frame(now) {
     const dt = Math.max(0, Math.min(0.25, (now - last) / 1000));
@@ -3400,10 +3416,19 @@ function initViewer(ctx) {
     cur.r += (goal.r - cur.r) * k;
     cur.theta += (goal.theta - cur.theta) * k;
     cur.phi += (goal.phi - cur.phi) * k;
-    applyCamera(state.demo ? GAME_FEEL : null);
-    renderer.render(scene, camera);
-    updatePins(moving);
-    updateScale();
+    const camMoving = Math.abs(goal.r - cur.r) > 1e-4 * Math.max(1, goal.r)
+      || Math.abs(goal.theta - cur.theta) > 1e-5 || Math.abs(goal.phi - cur.phi) > 1e-5
+      || cur.target.distanceToSquared(goal.target) > 1e-8;
+    const busy = state.demo || state.spin || manualReeling || state.castRun || moving || camMoving
+      || state.bail !== state.bailTarget || state.slack !== (state.bail > 0.5 ? 1 : 0)
+      || now - lastInput < 1500 || now - lastDraw > 1000;
+    if (busy) {
+      applyCamera(state.demo ? GAME_FEEL : null);
+      renderer.render(scene, camera);
+      updatePins(moving);
+      updateScale();
+      lastDraw = now;
+    }
     soundIdle(now);
     requestAnimationFrame(frame);
   }

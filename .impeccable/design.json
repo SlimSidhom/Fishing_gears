@@ -1,0 +1,411 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T14:55:37+00:00",
+  "title": "Design System: Fishing_gears Reel Lab",
+  "extensions": {
+    "colorMeta": {
+      "tide-teal": {
+        "role": "primary",
+        "displayName": "Tide Teal (night)",
+        "canonical": "#2ef2df",
+        "tonalRamp": [
+          "#0e4943",
+          "#177970",
+          "#20a99c",
+          "#28d5c4",
+          "#47f4e3",
+          "#77f7ea",
+          "#abfaf2",
+          "#e0fdfa"
+        ]
+      },
+      "tide-teal-day": {
+        "role": "primary",
+        "displayName": "Tide Teal (day)",
+        "canonical": "#00857a",
+        "tonalRamp": [
+          "#002825",
+          "#00423d",
+          "#005d55",
+          "#00756b",
+          "#1f948a",
+          "#59b0a9",
+          "#99ceca",
+          "#d9edeb"
+        ]
+      },
+      "egi-orange": {
+        "role": "secondary",
+        "displayName": "Egi Orange (night)",
+        "canonical": "#ff7a45",
+        "tonalRamp": [
+          "#4d2515",
+          "#803d22",
+          "#b25530",
+          "#e06b3d",
+          "#ff8a5b",
+          "#ffa986",
+          "#ffcab5",
+          "#ffebe3"
+        ]
+      },
+      "egi-orange-day": {
+        "role": "secondary",
+        "displayName": "Egi Orange (day)",
+        "canonical": "#d94312",
+        "tonalRamp": [
+          "#411405",
+          "#6c2209",
+          "#982f0d",
+          "#bf3b10",
+          "#de5a2e",
+          "#e68565",
+          "#f0b4a0",
+          "#f9e3db"
+        ]
+      },
+      "night-sea-deep": {
+        "role": "neutral",
+        "displayName": "Night Sea Deep",
+        "canonical": "#040b10",
+        "tonalRamp": [
+          "#010305",
+          "#020608",
+          "#03080b",
+          "#040a0e",
+          "#22282d",
+          "#5c6064",
+          "#9b9d9f",
+          "#d9dadb"
+        ]
+      },
+      "night-surface": {
+        "role": "neutral",
+        "displayName": "Night Surface",
+        "canonical": "#0a1921",
+        "tonalRamp": [
+          "#03080a",
+          "#050c10",
+          "#071217",
+          "#09161d",
+          "#27353c",
+          "#606a6f",
+          "#9da3a6",
+          "#dadcde"
+        ]
+      },
+      "night-ink": {
+        "role": "neutral",
+        "displayName": "Night Ink",
+        "canonical": "#edf8f8",
+        "tonalRamp": [
+          "#474a4a",
+          "#767c7c",
+          "#a6aeae",
+          "#d1dada",
+          "#eff9f9",
+          "#f3fafa",
+          "#f8fcfc",
+          "#fcfefe"
+        ]
+      },
+      "day-sea-deep": {
+        "role": "neutral",
+        "displayName": "Day Sea Deep",
+        "canonical": "#cbe4e6",
+        "tonalRamp": [
+          "#3d4445",
+          "#667273",
+          "#8ea0a1",
+          "#b3c9ca",
+          "#d1e7e9",
+          "#ddedef",
+          "#eaf4f5",
+          "#f7fbfb"
+        ]
+      },
+      "day-surface": {
+        "role": "neutral",
+        "displayName": "Day Surface",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#4d4d4d",
+          "#808080",
+          "#b2b2b2",
+          "#e0e0e0",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff"
+        ]
+      },
+      "day-ink": {
+        "role": "neutral",
+        "displayName": "Day Ink",
+        "canonical": "#0a1e24",
+        "tonalRamp": [
+          "#03090b",
+          "#050f12",
+          "#071519",
+          "#091a20",
+          "#27393e",
+          "#606d71",
+          "#9da5a7",
+          "#daddde"
+        ]
+      },
+      "status-warn": {
+        "role": "status",
+        "displayName": "Warn",
+        "canonical": "#ffb020",
+        "tonalRamp": [
+          "#4d350a",
+          "#805810",
+          "#b27b16",
+          "#e09b1c",
+          "#ffb93b",
+          "#ffcc6e",
+          "#ffdfa6",
+          "#fff3de"
+        ]
+      },
+      "status-danger": {
+        "role": "status",
+        "displayName": "Danger",
+        "canonical": "#ff5b52",
+        "tonalRamp": [
+          "#4d1b19",
+          "#802e29",
+          "#b24039",
+          "#e05048",
+          "#ff6f67",
+          "#ff948f",
+          "#ffbdba",
+          "#ffe6e5"
+        ]
+      },
+      "viz-pull": {
+        "role": "data",
+        "displayName": "Viz Pull",
+        "canonical": "#4a9aff",
+        "tonalRamp": [
+          "#162e4d",
+          "#254d80",
+          "#346cb2",
+          "#4188e0",
+          "#60a6ff",
+          "#89bdff",
+          "#b7d7ff",
+          "#e4f0ff"
+        ]
+      },
+      "fight-red": {
+        "role": "status",
+        "displayName": "Fight Red",
+        "canonical": "#ff2a3e",
+        "tonalRamp": [
+          "#4d0d13",
+          "#801522",
+          "#b31d2b",
+          "#e02536",
+          "#ff4859",
+          "#ff7581",
+          "#ffa4ac",
+          "#ffd6d9"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The reel's name only; last word in the teal-to-orange gradient."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Panel card titles, uppercase."
+      },
+      "title": {
+        "displayName": "Control",
+        "purpose": "Button and dock labels, uppercase."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Explanations in the panel."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Kickers, spec captions, slider labels."
+      },
+      "data": {
+        "displayName": "Data",
+        "purpose": "Every measured or simulated number."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-sm",
+        "value": "0 6px 18px rgba(0,0,0,.34)",
+        "purpose": "Chips and pills (night). Day: 0 4px 14px rgba(8,36,44,.08)."
+      },
+      {
+        "name": "shadow-md",
+        "value": "0 14px 36px rgba(0,0,0,.44)",
+        "purpose": "Dock and utility bar (night). Day: 0 12px 30px rgba(8,36,44,.12), 0 2px 6px rgba(8,36,44,.05)."
+      },
+      {
+        "name": "shadow-lg",
+        "value": "0 24px 56px rgba(0,0,0,.56), 0 0 0 1px rgba(46,242,223,.1)",
+        "purpose": "The panel (night). Day: 0 20px 48px rgba(8,36,44,.16), 0 3px 10px rgba(8,36,44,.06)."
+      },
+      {
+        "name": "accent-glow",
+        "value": "0 4px 14px rgba(46,242,223,.32)",
+        "purpose": "Pressed and hovered controls."
+      }
+    ],
+    "motion": [
+      {
+        "name": "spring",
+        "value": "cubic-bezier(.22, 1.28, .36, 1)",
+        "purpose": "Button presses and pops: physical overshoot."
+      },
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "Theme changes, panels and camera-adjacent UI transitions."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "desktop-tight",
+        "value": "1240px"
+      },
+      {
+        "name": "desktop-narrow",
+        "value": "1180px"
+      },
+      {
+        "name": "tablet",
+        "value": "900px"
+      },
+      {
+        "name": "phone",
+        "value": "760px"
+      },
+      {
+        "name": "phone-small",
+        "value": "520px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Control Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Default panel control; lifts on hover, springs on press.",
+      "html": "<button class=\"ds-btn\">Whole reel</button>",
+      "css": ".ds-btn{padding:8.5px 12px;border-radius:9px;border:1px solid rgba(220,248,248,.26);background:#0a1921;color:#edf8f8;font:700 12.5px/1.1 'Saira Condensed',Arial Narrow,sans-serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;transition:transform .25s cubic-bezier(.22,1.28,.36,1),border-color .2s,box-shadow .2s}.ds-btn:hover{transform:translateY(-1.5px);border-color:#2ef2df;box-shadow:0 4px 12px rgba(46,242,223,.15)}.ds-btn:active{transform:scale(.97)}.ds-btn:focus-visible{outline:2.5px solid #2ef2df;outline-offset:2px}"
+    },
+    {
+      "name": "Control Button (on)",
+      "kind": "button",
+      "refersTo": "button-active",
+      "description": "Toggle in its on state (aria-pressed).",
+      "html": "<button class=\"ds-btn-on\" aria-pressed=\"true\">Sound</button>",
+      "css": ".ds-btn-on{padding:8.5px 12px;border-radius:9px;border:1px solid #2ef2df;background:#2ef2df;color:#032220;font:700 12.5px/1.1 'Saira Condensed',Arial Narrow,sans-serif;letter-spacing:.06em;text-transform:uppercase;box-shadow:0 4px 14px rgba(46,242,223,.32);cursor:pointer}.ds-btn-on:focus-visible{outline:2.5px solid #5cf8e9;outline-offset:2px}"
+    },
+    {
+      "name": "Action Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Spectacle entry point (Drag demo): orange-tinted stroke and glow.",
+      "html": "<button class=\"ds-btn-act\">Drag demo</button>",
+      "css": ".ds-btn-act{padding:8.5px 12px;border-radius:9px;border:1px solid rgba(255,122,69,.55);background:#0a1921;color:#edf8f8;font:700 12.5px/1.1 'Saira Condensed',Arial Narrow,sans-serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;transition:transform .25s cubic-bezier(.22,1.28,.36,1),box-shadow .2s}.ds-btn-act:hover{transform:translateY(-1.5px);border-color:#ff8e5c;box-shadow:0 4px 14px rgba(255,128,72,.16)}"
+    },
+    {
+      "name": "View Dock",
+      "kind": "nav",
+      "refersTo": "dock-button",
+      "description": "Pill tray of camera views with key badges.",
+      "html": "<nav class=\"ds-dock\"><button class=\"ds-dock-b on\">Hero <kbd>1</kbd></button><button class=\"ds-dock-b\">Spool <kbd>2</kbd></button><button class=\"ds-dock-b\">Cutaway <kbd>4</kbd></button></nav>",
+      "css": ".ds-dock{display:inline-flex;gap:4px;padding:5px;border-radius:999px;border:1px solid rgba(220,248,248,.26);background:rgba(8,22,29,.82);backdrop-filter:blur(14px);box-shadow:0 14px 36px rgba(0,0,0,.44)}.ds-dock-b{display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 11px;border:1px solid transparent;border-radius:999px;background:transparent;color:#edf8f8;font:700 12px/1 'Saira Condensed',sans-serif;letter-spacing:.07em;text-transform:uppercase;cursor:pointer}.ds-dock-b:hover{border-color:rgba(46,242,223,.5)}.ds-dock-b.on{background:#2ef2df;color:#032220}.ds-dock-b kbd{font:600 10px/1 'JetBrains Mono',monospace;padding:2px 4px;border-radius:4px;border:1px solid currentColor;opacity:.7}"
+    },
+    {
+      "name": "Tech Pill",
+      "kind": "chip",
+      "refersTo": "tech-pill",
+      "description": "Small mono badge beside the eyebrow.",
+      "html": "<span class=\"ds-pill\">ATD TYPE-L</span>",
+      "css": ".ds-pill{display:inline-block;padding:3px 8px;border-radius:999px;background:rgba(46,242,223,.15);border:1px solid rgba(46,242,223,.4);color:#2ef2df;font:700 10.5px/1 'JetBrains Mono',monospace;letter-spacing:.08em}"
+    },
+    {
+      "name": "Panel Card",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Frosted panel with gradient top stripe, kicker, headline and body.",
+      "html": "<section class=\"ds-panel\"><p class=\"ds-k\">Explore</p><h2 class=\"ds-h\">Pick a part</h2><p class=\"ds-p\">Click any part of the reel and the camera flies in.</p></section>",
+      "css": ".ds-panel{position:relative;width:300px;padding:20px 18px;border-radius:16px;border:1px solid rgba(220,248,248,.26);background:rgba(8,22,29,.82);backdrop-filter:blur(18px);box-shadow:0 24px 56px rgba(0,0,0,.56),0 0 0 1px rgba(46,242,223,.1);overflow:hidden;color:#edf8f8}.ds-panel::before{content:'';position:absolute;inset:0 0 auto;height:3.5px;background:linear-gradient(90deg,#5cf8e9,#ff8e5c)}.ds-k{margin:0;font:700 11.5px/1 'Saira Condensed',sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#2ef2df}.ds-h{margin:6px 0 0;font:800 24px/1.05 'Saira Condensed',sans-serif;text-transform:uppercase}.ds-p{margin:9px 0 0;font:400 14.5px/1.5 'Plus Jakarta Sans',sans-serif}"
+    },
+    {
+      "name": "Spec Readout",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "Mono value over an uppercase caption, as in the hero spec row.",
+      "html": "<div class=\"ds-spec\"><b>10 kgf</b><span>Rated max drag</span></div>",
+      "css": ".ds-spec{display:inline-flex;flex-direction:column;gap:4px;color:#edf8f8}.ds-spec b{font:600 15.5px/1.05 'JetBrains Mono',monospace;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.ds-spec span{font:700 10.5px/1 'Saira Condensed',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#98b8bf}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Night Tide Lab",
+    "overview": "A lit instrument panel at sea. The 3D reel floats in deep water over a faint depth chart (contour lines, sounding numbers, a compass rose), and every control around it reads like a fish finder or chartplotter: condensed uppercase labels, monospaced readouts, glowing teal state. Egi orange is the lure in the water: it flashes where something happens, never as wallpaper.\n\nNight Sea is the signature theme and the reference for new work. Day Chart is an equal, complete theme for daylight and outdoor use on a phone at the water's edge, not a reduced fallback: every decision ships in both, and each theme has its own values from the same roles rather than an automatic inversion.\n\nControls are tactile and sporty. Buttons lift on hover, press down with a spring and glow teal when on, closer to a game HUD than a settings page, but always in the service of the reel. The 3D model is the content; panels are frosted glass that keep the sea visible behind them.",
+    "keyCharacteristics": [
+      "Deep-water backdrop with a depth-chart overlay, in both themes.",
+      "One teal for state and focus, one orange for action and spectacle.",
+      "Condensed uppercase display type for controls and labels; mono for every number.",
+      "Frosted, blurred floating panels with soft shadows and a teal-to-orange top edge.",
+      "Springy, physical interaction feedback."
+    ],
+    "rules": [
+      {
+        "name": "The Two Accents Rule",
+        "body": "Teal means \"on, selected, here\". Orange means \"act, it's happening\". No third accent; status colours are not decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Own Values Rule",
+        "body": "Day Chart and Night Sea each define every token. Never derive one theme by inverting the other.",
+        "section": "colors"
+      },
+      {
+        "name": "The Numbers Are Mono Rule",
+        "body": "Every measured or simulated value (kg, m, turns, ratios) is set in the data face with tabular numerals.",
+        "section": "typography"
+      },
+      {
+        "name": "The Uppercase Controls Rule",
+        "body": "Controls and labels are condensed uppercase with positive tracking; sentences in the panel stay in sentence case.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sea Shows Through Rule",
+        "body": "Floating chrome is translucent and blurred so the water and chart stay visible; nothing over the stage is fully opaque except text and controls.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** design every new screen for Night Sea first and ship its Day Chart values in the same change.",
+      "**Do** use Tide Teal for state and focus and Egi Orange for action and spectacle, nothing else.",
+      "**Do** set every number in JetBrains Mono with tabular numerals.",
+      "**Do** keep floating chrome translucent and blurred over the stage, with pill shapes for anything that floats alone.",
+      "**Do** give controls physical feedback: lift on hover, spring on press, glow when on.",
+      "**Do** leave room for French: labels run longer than in English."
+    ],
+    "donts": [
+      "**Don't** add a third accent colour or use status colours decoratively.",
+      "**Don't** make the panel or dock opaque over the 3D stage.",
+      "**Don't** set controls in the body font or in sentence case.",
+      "**Don't** use Daiwa logos or trademark styling as decoration; product names identify the gear only."
+    ]
+  }
+}
