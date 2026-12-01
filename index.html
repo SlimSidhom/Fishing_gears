@@ -157,6 +157,13 @@
           <p>Hold strong against a surging Sea Bass.</p>
         </div>
       </article>
+      <article class="badge-card" data-badge="pump-master">
+        <span class="badge-ico" aria-hidden="true">🎣</span>
+        <div class="badge-copy">
+          <h4>Pump Master</h4>
+          <p>Land a catch using at least two clean Lift → Drop &amp; Reel pumps.</p>
+        </div>
+      </article>
     </div>
 
     <div class="kbd-sheet" aria-label="Keyboard shortcuts">
@@ -164,6 +171,7 @@
       <div class="kbd-list">
         <span><kbd>1</kbd>–<kbd>4</kbd> <span data-i18n="kbdCamera">Camera</span></span>
         <span><kbd data-i18n="kbdSpace">Space</kbd> <span data-i18n="kbdWind">Wind</span></span>
+        <span><kbd>W</kbd>/<kbd>S</kbd> <span data-i18n="kbdRodPitch">Rod pitch</span></span>
         <span><kbd>X</kbd> <span data-i18n="kbdXray">X-ray</span></span>
         <span><kbd>D</kbd> <span data-i18n="kbdDrag">Drag</span></span>
         <span><kbd>T</kbd> <span data-i18n="kbdTheme">Theme</span></span>
@@ -205,6 +213,26 @@
 
   <div class="danger-vignette" id="danger-vignette" aria-hidden="true"></div>
   <div class="fight-hud-pill" id="fight-hud-pill" role="status" aria-live="polite" hidden></div>
+
+  <div class="rod-pitch-hud" id="rod-pitch-hud" data-zone="sweet" aria-label="Rod elevation control" hidden>
+    <div class="rp-head">
+      <span class="rp-title" data-i18n="rodPitchShort">Rod</span>
+      <strong class="rp-deg" id="rp-deg">35°</strong>
+      <span class="rp-zone" id="rp-zone">Cushion</span>
+    </div>
+    <button type="button" class="rp-step" id="rp-up" aria-label="Raise rod" title="Raise rod (W / ↑)">▲</button>
+    <div class="rp-track" id="rp-track" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Rod pitch angle" aria-valuemin="0" aria-valuemax="85" aria-valuenow="35">
+      <div class="rp-band rp-band-high" aria-hidden="true"></div>
+      <div class="rp-band rp-band-sweet" aria-hidden="true"></div>
+      <div class="rp-band rp-band-low" aria-hidden="true"></div>
+      <div class="rp-fill" id="rp-fill" aria-hidden="true"></div>
+      <div class="rp-thumb" id="rp-thumb" aria-hidden="true"></div>
+    </div>
+    <button type="button" class="rp-step" id="rp-down" aria-label="Lower rod" title="Lower rod (S / ↓)">▼</button>
+    <button type="button" class="rp-pump" id="rp-pump" aria-pressed="false" data-i18n="rodPumpBtn">Pump</button>
+    <span class="rp-keys" aria-hidden="true">W / S</span>
+  </div>
+
   <div class="fight-overlay" id="fight-overlay" role="alertdialog" aria-modal="false" aria-labelledby="fo-title" hidden>
     <div class="fight-overlay-scrim" aria-hidden="true"></div>
     <div class="fight-banner">

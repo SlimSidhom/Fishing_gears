@@ -2289,15 +2289,16 @@ export function createMarineLife(root) {
     }
 
     if (mode === 'rod') {
-      // Dramatic 3/4 view highlighting the reel + entire flexing Emeraldas ML carbon blank & guides
-      const rodTargetY =
-        rodTipPos && Number.isFinite(rodTipPos.y)
-          ? clamp((rodTipPos.y - 4.0) * 0.14, -4.5, 0.5)
-          : 0.0;
+      // Dramatic 3/4 view highlighting the reel + entire flexing/pitched Emeraldas ML carbon blank & guides
+      const tipX = rodTipPos && Number.isFinite(rodTipPos.x) ? rodTipPos.x : 78;
+      const tipY = rodTipPos && Number.isFinite(rodTipPos.y) ? rodTipPos.y : 8.95;
+      const rodTargetX = clamp((tipX - 8.0) * 0.48, 12.0, 42.0);
+      const rodTargetY = clamp((tipY + 8.95) * 0.42 - 2.0, -5.0, 44.0);
+      const elevBoost = Math.max(0, tipY - 18.0);
       return {
-        target: [36, rodTargetY, 0],
-        span: 46,
-        r: 105,
+        target: [rodTargetX, rodTargetY, 0],
+        span: clamp(46 + elevBoost * 0.42, 46, 68),
+        r: clamp(105 + elevBoost * 0.92, 105, 152),
         theta: 0.28,
         phi: 1.42,
       };
@@ -2312,14 +2313,15 @@ export function createMarineLife(root) {
     const halfX = (rightX - leftX) * 0.5;
 
     const tipY = rodTipPos && Number.isFinite(rodTipPos.y) ? rodTipPos.y : 8.95;
-    const topY = Math.max(10.0, tipY + 3.0);
+    const topY = Math.max(14.0, tipY + 6.0);
     const botY = Math.min(cy - 6.0, tipY - 4.0);
     const midY = (topY + botY) * 0.5;
+    const vertSpan = (topY - botY) * 0.72;
 
     return {
       target: [midX, midY, worldCz * 0.25],
-      span: halfX * 0.90,
-      r: clamp(halfX * 2.95, 190, 4400),
+      span: Math.max(halfX * 0.90, vertSpan),
+      r: clamp(Math.max(halfX * 2.95, vertSpan * 3.1), 190, 4400),
       theta: 0.18,
       phi: 1.39,
     };
