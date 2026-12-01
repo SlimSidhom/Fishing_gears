@@ -42,6 +42,12 @@ export const BADGES = Object.freeze([
     title: 'Bass Wrangler',
     desc: 'Hold strong against a surging Sea Bass.',
   }),
+  Object.freeze({
+    id: 'pump-master',
+    icon: '🎣',
+    title: 'Pump Master',
+    desc: 'Land a catch using at least two clean Lift → Drop & Reel pumps.',
+  }),
 ]);
 
 const BADGE_BY_ID = new Map(BADGES.map((badge) => [badge.id, badge]));
@@ -360,13 +366,18 @@ export function createPlayground({ totalParts = 53, storage } = {}) {
     return { ...badge };
   }
 
-  function recordCatch(verdict) {
+  function recordCatch(verdict, extra) {
     if (verdict && verdict.tone === 'win') {
       catches += 1;
     }
     const badge = verdict && verdict.badgeId ? unlock(verdict.badgeId) : null;
+    const pumps = Math.max(
+      Number(verdict && verdict.pumpCount) || 0,
+      Number(extra && extra.pumpCount) || 0
+    );
+    const pumpBadge = verdict && verdict.tone === 'win' && pumps >= 2 ? unlock('pump-master') : null;
     save();
-    return { badge, catches };
+    return { badge: badge || pumpBadge, extraBadge: badge ? pumpBadge : null, catches };
   }
 
   function reset() {

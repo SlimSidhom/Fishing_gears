@@ -50,16 +50,18 @@ export function createFightChallenge() {
     active: false,          // true once a live fight has started until won/escaped/reset
     stress: 0,              // 0..100 (% line / hook danger)
     stressRate: 0,          // %/s instantaneous change
-    warningCode: null,      // null | 'stop-reeling' | 'drag-tight' | 'low-spool' | 'telegraph' | 'reel-now' | 'hold-drag'
+    warningCode: null,      // null | 'stop-reeling' | 'drag-tight' | 'high-stick' | 'raise-rod' | 'slack-line' | 'low-spool' | 'telegraph' | 'reel-now' | 'hold-drag'
     outcome: null,          // null | 'won' | 'escaped'
-    failReason: null,       // null | 'drag-too-strong' | 'reeled-against-push' | 'spooled'
+    failReason: null,       // null | 'drag-too-strong' | 'reeled-against-push' | 'high-stick' | 'rod-too-low' | 'slack-line' | 'spooled'
     phaseTimer: 0,          // seconds elapsed in current rest / telegraph phase
     surgeCount: 0,          // number of surges launched in this fight
+    pumpCount: 0,           // clean Lift -> Drop & Reel pump cycles completed
+    pumpState: 'ready',     // 'ready' | 'lifted'
     fightElapsed: 0,        // total seconds fought
     peakPull: 0,            // highest kgf pull seen across the entire fight
     maxDistM: 0,            // farthest distance reached across the entire fight
     escapeElapsed: 0,       // seconds elapsed since escape triggered (for 3D escape & slow-mo)
-    lastReasonHint: null,   // dominant active danger source ('reeled-against-push' | 'drag-too-strong')
+    lastReasonHint: null,   // dominant active danger source
   };
 }
 
@@ -76,6 +78,8 @@ export function resetFightChallenge(ch, startDistM = 10) {
   ch.failReason = null;
   ch.phaseTimer = 0;
   ch.surgeCount = 0;
+  ch.pumpCount = 0;
+  ch.pumpState = 'ready';
   ch.fightElapsed = 0;
   ch.peakPull = 0;
   ch.maxDistM = Math.max(0, Number(startDistM) || 0);
@@ -148,11 +152,25 @@ export function stepFightChallenge(ch, input, dt) {
   const lineLeft = Number.isFinite(input.lineLeftM) ? Math.max(0, input.lineLeftM) : Infinity;
   const reeling = !!input.reeling;
   const running = !!input.running;
+  const hasPitch = Number.isFinite(input.rodPitchDeg);
+  const rodPitchDeg = hasPitch ? Math.max(0, Math.min(85, input.rodPitchDeg)) : 45;
+  const rodPitchVelDegS = Number.isFinite(input.rodPitchVelDegS) ? input.rodPitchVelDegS : 0;
+  const inSweetSpot = rodPitchDeg >= 35 && rodPitchDeg <= 65;
 
   if (ch.active) {
     ch.fightElapsed += safeDt;
     ch.peakPull = Math.max(ch.peakPull, pull);
     ch.maxDistM = Math.max(ch.maxDistM, fishDist);
+
+    // Track clean Lift -> Drop & Reel pump cycles during rest windows
+    if (!running && hasPitch && fishDist > LANDED_DIST_M) {
+      if (rodPitchDeg >= 48) {
+        ch.pumpState = 'lifted';
+      } else if (ch.pumpState === 'lifted' && reeling && rodPitchDeg <= 24) {
+        ch.pumpCount = (ch.pumpCount || 0) + 1;
+        ch.pumpState = 'ready';
+      }
+    }
   }
 
   // 1. Victory check: brought the catch all the way to the rod!
@@ -202,15 +220,54 @@ export function stepFightChallenge(ch, input, dt) {
     dragDangerRate = Math.min(145, 72 + ((dragLim / limits.safeDragMaxKgf) - 1.65) * 45);
   }
 
-  const totalDangerRate = reelDangerRate + dragDangerRate;
+  // Holding the rod in the 35-65 deg progressive sweet spot cushions surge shocks!
+  if (hasPitch && inSweetSpot && dragDangerRate > 0) {
+    dragDangerRate *= 0.78;
+  }
+
+  // Low-rod shock risk (< 12 deg): blank points straight at fish and cannot cushion surge shocks
+  let lowRodDangerRate = 0;
+  if (hasPitch && running && rodPitchDeg < 12 && pull >= limits.pushThresholdKgf * 0.85) {
+    const lowFactor = (12 - rodPitchDeg) / 12;
+    const pushRatio = Math.max(0.85, pull / Math.max(0.2, limits.pushThresholdKgf));
+    lowRodDangerRate = Math.min(82, 34 + lowFactor * 28 + (pushRatio - 0.85) * 18);
+  }
+
+  // High-sticking risk (> 75 deg): acute angle overloads the thin ML carbon tip section
+  let highStickDangerRate = 0;
+  const loadedForHighStick =
+    (running && pull >= limits.pushThresholdKgf * 0.6) ||
+    (!running && ch.active && fishDist > LANDED_DIST_M && pull >= 0.4 && (reeling || rodPitchVelDegS > 2));
+  if (hasPitch && rodPitchDeg > 75 && loadedForHighStick) {
+    const excessDeg = rodPitchDeg - 75;
+    highStickDangerRate = Math.min(125, 48 + excessDeg * 5.2 + pull * 10);
+  }
+
+  // Slack-line risk: dropping the rod fast without reeling during an active fight lets the catch shake free
+  let slackDangerRate = 0;
+  if (hasPitch && !running && !reeling && ch.active && fishDist > 1.2 && rodPitchVelDegS < -24) {
+    slackDangerRate = Math.min(62, 26 + (-rodPitchVelDegS - 24) * 0.75);
+  }
+
+  const totalDangerRate =
+    reelDangerRate + dragDangerRate + lowRodDangerRate + highStickDangerRate + slackDangerRate;
 
   if (totalDangerRate > 0) {
     ch.stressRate = totalDangerRate;
     ch.stress = Math.min(100, ch.stress + totalDangerRate * safeDt);
-    ch.lastReasonHint = reelDangerRate >= dragDangerRate ? 'reeled-against-push' : 'drag-too-strong';
+    const causes = [
+      ['reeled-against-push', reelDangerRate],
+      ['drag-too-strong', dragDangerRate],
+      ['high-stick', highStickDangerRate],
+      ['rod-too-low', lowRodDangerRate],
+      ['slack-line', slackDangerRate],
+    ];
+    causes.sort((a, b) => b[1] - a[1]);
+    ch.lastReasonHint = causes[0][0];
   } else {
     // Smooth recovery when letting ATD drag work cleanly or reeling during calm rest
-    const recoveryRate = slipping ? 26 : 36;
+    const baseRecovery = slipping ? 26 : 36;
+    const recoveryRate = hasPitch && inSweetSpot ? baseRecovery * 1.3 : baseRecovery;
     ch.stressRate = ch.stress > 0 ? -recoveryRate : 0;
     ch.stress = Math.max(0, ch.stress - recoveryRate * safeDt);
   }
@@ -222,7 +279,14 @@ export function stepFightChallenge(ch, input, dt) {
     ch.failReason = ch.lastReasonHint || (reeling ? 'reeled-against-push' : 'drag-too-strong');
     ch.stress = 100;
     ch.stressRate = 0;
-    ch.warningCode = ch.failReason === 'reeled-against-push' ? 'stop-reeling' : 'drag-tight';
+    const WARN_FOR_FAIL = {
+      'reeled-against-push': 'stop-reeling',
+      'drag-too-strong': 'drag-tight',
+      'high-stick': 'high-stick',
+      'rod-too-low': 'raise-rod',
+      'slack-line': 'slack-line',
+    };
+    ch.warningCode = WARN_FOR_FAIL[ch.failReason] || 'drag-tight';
     ch.escapeElapsed = 0;
     result.justEscaped = true;
     return result;
@@ -250,8 +314,14 @@ export function stepFightChallenge(ch, input, dt) {
   // 6. Live tactical warning / prompt code for the HUD
   if (reelDangerRate > 0) {
     ch.warningCode = 'stop-reeling';
+  } else if (highStickDangerRate > 0) {
+    ch.warningCode = 'high-stick';
   } else if (dragDangerRate > 0) {
     ch.warningCode = 'drag-tight';
+  } else if (lowRodDangerRate > 0) {
+    ch.warningCode = 'raise-rod';
+  } else if (slackDangerRate > 0) {
+    ch.warningCode = 'slack-line';
   } else if (Number.isFinite(lineLeft) && lineLeft < 12) {
     ch.warningCode = 'low-spool';
   } else if (ch.phase === 'telegraph') {

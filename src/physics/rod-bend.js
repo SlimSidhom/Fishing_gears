@@ -5,6 +5,23 @@ export const ROD_LENGTH_CM = 74;
 export const ROD_ORIGIN_X = 8.0;
 export const ROD_ORIGIN_Y = 8.95;
 
+// Rod elevation (pitch) bounds and angling zones in degrees (0 = horizontal, 85 = vertical high-stick).
+// Pivot sits at the angler's forearm / rear grip behind the reel seat so the butt stays well above WATER_Y (-13.5).
+export const ROD_PITCH_MIN_DEG = 0;
+export const ROD_PITCH_MAX_DEG = 85;
+export const ROD_PITCH_DEFAULT_DEG = 35;
+export const ROD_PITCH_SWEET_MIN_DEG = 35;
+export const ROD_PITCH_SWEET_MAX_DEG = 65;
+export const ROD_PITCH_LOW_SHOCK_DEG = 12;
+export const ROD_PITCH_HIGH_STICK_DEG = 75;
+export const ROD_PITCH_PIVOT_X = -10.0;
+export const ROD_PITCH_PIVOT_Y = ROD_ORIGIN_Y;
+
+// Critically damped angler-arm pitch responsiveness (rad/s): fast, tactile, zero overshoot.
+const PITCH_OMEGA = 14.0;
+// Real 8'3" eging rod effective lever length for pump distance calculation (metres).
+const PUMP_ROD_LEVER_M = 2.51;
+
 // Authentic 9-guide spacing along normalized flexible blank arc length u in [0, 1].
 // Guide 0 is the double-foot AGS stripping guide; Guides 1..7 are single-foot AGS runners;
 // Guide 8 is the Fuji Titanium SiC tip-top.
@@ -276,4 +293,137 @@ export function sampleRodCurve(curve, u, out = null) {
   }
 
   return { x, y, z, tx, ty, tz, nx, ny, nz };
+}
+
+/**
+ * Classifies a rod elevation angle (deg) into real angling zones:
+ * - 'low'        (< 12 deg):  pointed at fish, minimal blank cushion
+ * - 'mid'        (12..35 deg): wind-down / transition zone
+ * - 'sweet'      (35..65 deg): optimal progressive shock-absorption & pump leverage
+ * - 'warn'       (65..75 deg): approaching high-stick
+ * - 'high-stick' (> 75 deg):  acute tip-overload hazard
+ */
+export function classifyRodPitch(pitchDeg) {
+  const p = clamp(finiteOr(pitchDeg, ROD_PITCH_DEFAULT_DEG), ROD_PITCH_MIN_DEG, ROD_PITCH_MAX_DEG);
+  if (p < ROD_PITCH_LOW_SHOCK_DEG) return 'low';
+  if (p < ROD_PITCH_SWEET_MIN_DEG) return 'mid';
+  if (p <= ROD_PITCH_SWEET_MAX_DEG) return 'sweet';
+  if (p <= ROD_PITCH_HIGH_STICK_DEG) return 'warn';
+  return 'high-stick';
+}
+
+/**
+ * Computes effective perpendicular bending load on the blank as a function of rod pitch.
+ * Pointing straight down the line (0 deg) straightens the blank; lifting into the 45-65 deg
+ * fighting arc engages the full progressive carbon curve.
+ */
+export function effectiveRodLoadKgf(pullKgf, rodPitchDeg = ROD_PITCH_DEFAULT_DEG, lineBelowHorizDeg = 14) {
+  const pull = Math.max(0, finiteOr(pullKgf, 0));
+  if (pull === 0) return 0;
+  const pitch = clamp(finiteOr(rodPitchDeg, ROD_PITCH_DEFAULT_DEG), ROD_PITCH_MIN_DEG, ROD_PITCH_MAX_DEG);
+  const lineAngle = clamp(finiteOr(lineBelowHorizDeg, 14), 0, 75);
+  const relRad = clamp((pitch + lineAngle) * DEG_TO_RAD, 0.08, Math.PI * 0.92);
+  const scale = clamp(0.22 + 0.96 * Math.sin(relRad), 0.30, 1.18);
+  return pull * scale;
+}
+
+/**
+ * Exact closed-form critically damped step for angler rod elevation pitch (deg).
+ * Unconditionally stable for any dt >= 0 and strictly overshoot-free.
+ *
+ * @param {{ deg?: number, vel?: number } | null | undefined} state
+ * @param {number} targetDeg
+ * @param {number} dt
+ * @param {{ deg: number, vel: number } | null} [out]
+ * @returns {{ deg: number, vel: number }}
+ */
+export function stepRodPitch(state, targetDeg, dt, out = null) {
+  const curDeg = clamp(
+    state && Number.isFinite(state.deg) ? state.deg : ROD_PITCH_DEFAULT_DEG,
+    ROD_PITCH_MIN_DEG,
+    ROD_PITCH_MAX_DEG
+  );
+  const curVel = state && Number.isFinite(state.vel) ? state.vel : 0;
+  const target = clamp(finiteOr(targetDeg, ROD_PITCH_DEFAULT_DEG), ROD_PITCH_MIN_DEG, ROD_PITCH_MAX_DEG);
+  const stepDt = finiteOr(dt, 0);
+
+  let nextDeg = curDeg;
+  let nextVel = curVel;
+
+  if (stepDt > 0) {
+    const decay = PITCH_OMEGA * stepDt;
+    if (decay > 35) {
+      nextDeg = target;
+      nextVel = 0;
+    } else {
+      const e0 = curDeg - target;
+      const c1 = e0;
+      const c2 = curVel + PITCH_OMEGA * e0;
+      const env = Math.exp(-decay);
+      nextDeg = clamp(target + (c1 + c2 * stepDt) * env, ROD_PITCH_MIN_DEG, ROD_PITCH_MAX_DEG);
+      nextVel = (c2 - PITCH_OMEGA * (c1 + c2 * stepDt)) * env;
+      if ((nextDeg === ROD_PITCH_MIN_DEG && nextVel < 0) || (nextDeg === ROD_PITCH_MAX_DEG && nextVel > 0)) {
+        nextVel = 0;
+      }
+    }
+  }
+
+  if (out) {
+    out.deg = nextDeg;
+    out.vel = nextVel;
+    return out;
+  }
+  return { deg: nextDeg, vel: nextVel };
+}
+
+/**
+ * Computes real-world Pump & Wind retrieval kinematics for the current frame:
+ * - Lifting the rod during a rest window physically pulls the fish closer via rod leverage (liftGainM)
+ * - Lowering the rod while holding Reel boosts line recovery speed (retrieveMultiplier up to 1.65x)
+ * - Lifting against a hooked fish adds tactile rod bending load (pumpLoadKgf)
+ */
+export function computePumpStep({
+  pitchDeg = ROD_PITCH_DEFAULT_DEG,
+  pitchVelDegS = 0,
+  reeling = false,
+  running = false,
+  fishDistM = 10,
+  dt = 0,
+} = {}) {
+  const safeDt = Math.max(0, finiteOr(dt, 0));
+  const pitch = clamp(finiteOr(pitchDeg, ROD_PITCH_DEFAULT_DEG), ROD_PITCH_MIN_DEG, ROD_PITCH_MAX_DEG);
+  const vel = finiteOr(pitchVelDegS, 0);
+  const dist = Math.max(0, finiteOr(fishDistM, 0));
+
+  let liftGainM = 0;
+  let retrieveMultiplier = 1.0;
+  let pumpLoadKgf = 0;
+
+  if (!running && dist > 0.5 && safeDt > 0) {
+    if (vel > 2.0 && pitch >= 4 && pitch <= 74) {
+      // Sweeping the rod tip upward pulls the fish closer using blank leverage
+      const dRad = vel * safeDt * DEG_TO_RAD;
+      const sinLeverage = Math.max(0.28, Math.sin(pitch * DEG_TO_RAD));
+      liftGainM = Math.min(dist - 0.5, PUMP_ROD_LEVER_M * 0.72 * sinLeverage * dRad);
+      pumpLoadKgf = clamp(vel / 55, 0, 1.0) * 0.85;
+    }
+    if (reeling) {
+      if (vel < -2.0) {
+        // Winding down as the rod lowers takes up pumped slack rapidly & cleanly
+        retrieveMultiplier = 1.0 + clamp(-vel / 62, 0, 0.65);
+      } else if (vel > 8.0) {
+        // Winching directly while lifting is heavier on the handle
+        retrieveMultiplier = 0.82;
+      }
+    }
+  } else if (running && vel > 4.0) {
+    // Lifting into a surging fish adds brief extra blank load
+    pumpLoadKgf = clamp(vel / 75, 0, 0.55);
+  }
+
+  return {
+    liftGainM: Math.max(0, liftGainM),
+    retrieveMultiplier,
+    pumpLoadKgf,
+  };
 }

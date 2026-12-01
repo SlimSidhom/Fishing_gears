@@ -50,6 +50,16 @@ import {
   fishPull,
 } from './reels/emeraldas-air.js';
 import { createEmeraldasRod } from './reels/emeraldas-rod.js';
+import {
+  ROD_PITCH_DEFAULT_DEG,
+  ROD_PITCH_MAX_DEG,
+  ROD_PITCH_MIN_DEG,
+  ROD_PITCH_PIVOT_X,
+  ROD_PITCH_PIVOT_Y,
+  classifyRodPitch,
+  computePumpStep,
+  stepRodPitch,
+} from './physics/rod-bend.js';
 import { createMarineLife } from './reels/marine-life.js';
 
 const canvas = document.getElementById('stage');
@@ -90,6 +100,15 @@ const dockEl = document.getElementById('dock');
 const toastEl = document.getElementById('toast');
 const dangerVignetteEl = document.getElementById('danger-vignette');
 const fightHudPillEl = document.getElementById('fight-hud-pill');
+const rodPitchHudEl = document.getElementById('rod-pitch-hud');
+const rpDegEl = document.getElementById('rp-deg');
+const rpZoneEl = document.getElementById('rp-zone');
+const rpTrackEl = document.getElementById('rp-track');
+const rpFillEl = document.getElementById('rp-fill');
+const rpThumbEl = document.getElementById('rp-thumb');
+const rpUpBtn = document.getElementById('rp-up');
+const rpDownBtn = document.getElementById('rp-down');
+const rpPumpBtn = document.getElementById('rp-pump');
 const fightOverlayEl = document.getElementById('fight-overlay');
 const foKicker = document.getElementById('fo-kicker');
 const foTitle = document.getElementById('fo-title');
@@ -409,12 +428,80 @@ function initViewer(ctx) {
     o.material.clipShadows = true;
   });
 
-  // Attach underwater Drag Demo marine life and Emeraldas AIR 83ML rod AFTER clipping-plane traversal
-  // so cutaway only slices the reel housing and never slices the rod or fish.
-  const marine = createMarineLife(root);
+  // Attach underwater Drag Demo marine life to an un-pitched world-mirrored group so ocean, buoys,
+  // and fish stay level in world space while the reel + Emeraldas AIR 83ML rod combo pitches cleanly!
+  // Both are attached AFTER clipping-plane traversal so cutaway only slices the reel housing.
+  const worldMirror = new T.Group();
+  worldMirror.scale.z = -1;
+  scene.add(worldMirror);
+  const marine = createMarineLife(worldMirror);
   const rod = createEmeraldasRod(root);
   const rodTipTmp = new T.Vector3();
+  const rodTipWorldTmp = new T.Vector3();
   const fishPosTmp = new T.Vector3();
+  const fishLocalTmpA = new T.Vector3();
+  const fishLocalTmpB = new T.Vector3();
+  const danglingWorldTmp = new T.Vector3();
+  const danglingLocalTmp = new T.Vector3();
+
+  const ROD_PITCH = {
+    deg: 0,
+    vel: 0,
+    targetDeg: ROD_PITCH_DEFAULT_DEG,
+    pumping: false,
+    keyUp: false,
+    keyDown: false,
+    btnUp: false,
+    btnDown: false,
+    retrieveMult: 1.0,
+    lastHudDeg: -1,
+    lastHudZone: '',
+  };
+
+  function applyRootPitch(deg) {
+    const clamped = Math.max(ROD_PITCH_MIN_DEG, Math.min(ROD_PITCH_MAX_DEG, Number.isFinite(deg) ? deg : 0));
+    const rad = clamped * (Math.PI / 180);
+    const px = ROD_PITCH_PIVOT_X;
+    const py = ROD_PITCH_PIVOT_Y;
+    const c = Math.cos(rad);
+    const s = Math.sin(rad);
+    root.rotation.z = rad;
+    root.position.set(px - (px * c - py * s), py - (px * s + py * c), 0);
+    root.updateMatrixWorld(true);
+  }
+
+  function rootToWorldMirror(src, out) {
+    const rad = root.rotation.z;
+    if (rad === 0) return out.copy(src);
+    const c = Math.cos(rad);
+    const s = Math.sin(rad);
+    const dx = src.x - ROD_PITCH_PIVOT_X;
+    const dy = src.y - ROD_PITCH_PIVOT_Y;
+    return out.set(
+      ROD_PITCH_PIVOT_X + dx * c - dy * s,
+      ROD_PITCH_PIVOT_Y + dx * s + dy * c,
+      src.z
+    );
+  }
+
+  function worldMirrorToRoot(src, out) {
+    const rad = root.rotation.z;
+    if (rad === 0) return out.copy(src);
+    const c = Math.cos(rad);
+    const s = Math.sin(rad);
+    const dx = src.x - ROD_PITCH_PIVOT_X;
+    const dy = src.y - ROD_PITCH_PIVOT_Y;
+    return out.set(
+      ROD_PITCH_PIVOT_X + dx * c + dy * s,
+      ROD_PITCH_PIVOT_Y - dx * s + dy * c,
+      src.z
+    );
+  }
+
+  function getWorldRodTip(out) {
+    rod.getTipPoint(rodTipTmp);
+    return rootToWorldMirror(rodTipTmp, out);
+  }
 
   /* --------------------------------------------------------------- state */
   const state = {
@@ -764,8 +851,10 @@ function initViewer(ctx) {
       ).join('') + '</div>' +
       `<div class="dg-actions"><button type="button" class="btn" data-dg="go" style="grid-column:1/-1">${esc(CHALLENGE.active && !CHALLENGE.outcome ? i18n.t('dragNextSurge') : i18n.t('dragStartFight'))}</button>` +
       `<button type="button" class="btn dg-reel-hold${reeling ? ' is-reeling' : ''}" data-dg="reel-hold" aria-pressed="${reeling}" title="${esc(i18n.t('dragHoldToReelHint'))}">${esc(reeling ? i18n.t('dragReeling') : i18n.t('dragHoldToReel'))}</button>` +
+      `<button type="button" class="btn dg-pump-hold${ROD_PITCH.pumping ? ' is-pumping' : ''}" data-dg="pump-hold" aria-pressed="${ROD_PITCH.pumping}" title="${esc(i18n.t('rodPumpHint'))}">${esc(ROD_PITCH.pumping ? i18n.t('rodPumping') : i18n.t('rodPumpHold'))}</button>` +
       `<button type="button" class="btn" data-dg="sound" aria-pressed="${SND.on}">${esc(i18n.t('btnSound'))}</button>` +
       `<button type="button" class="btn" data-dg="look" aria-pressed="${DRAG.look}">${esc(i18n.t('dragLookInside'))}</button></div>` +
+      `<p class="dg-hint">${esc(i18n.t('rodPitchHint'))}</p>` +
       `<div class="dg-views" role="group" aria-label="${esc(i18n.t('dragCameraGroupAria'))}">` +
       `<button type="button" class="btn" data-dg-view="fight" aria-pressed="${DRAG.view === 'fight'}">${esc(i18n.t('dragViewFight'))}</button>` +
       `<button type="button" class="btn" data-dg-view="rod" aria-pressed="${DRAG.view === 'rod'}">${esc(i18n.t('dragViewRod'))}</button>` +
@@ -947,6 +1036,12 @@ function initViewer(ctx) {
     renderDetail();
     renderFightOverlay();
     syncFightHudAndDanger();
+    syncRodPitchHud(true);
+    syncPumpButtons();
+    if (rodPitchHudEl) rodPitchHudEl.setAttribute('aria-label', i18n.t('rodPitchHudAria'));
+    if (rpTrackEl) rpTrackEl.setAttribute('aria-label', i18n.t('rodPitchTrackAria'));
+    if (rpUpBtn) { rpUpBtn.setAttribute('aria-label', i18n.t('rodRaiseAria')); rpUpBtn.title = i18n.t('rodRaiseTitle'); }
+    if (rpDownBtn) { rpDownBtn.setAttribute('aria-label', i18n.t('rodLowerAria')); rpDownBtn.title = i18n.t('rodLowerTitle'); }
     updateLine();
     resizeSoon();
   }
@@ -1400,8 +1495,8 @@ function initViewer(ctx) {
   document.getElementById('btn-strip').addEventListener('click', () => setStrip(state.strip >= 0 ? -1 : 0));
 
   function applyMarineFraming(mode, trackOnly = false) {
-    rod.getTipPoint(rodTipTmp);
-    const f = marine.getCameraFraming(mode, rodTipTmp);
+    getWorldRodTip(rodTipWorldTmp);
+    const f = marine.getCameraFraming(mode, rodTipWorldTmp);
     goal.target.set(f.target[0], f.target[1], f.target[2]);
     if (!trackOnly) {
       const neededR = f.span ? fitRadius(f.span) : f.r;
@@ -1445,6 +1540,193 @@ function initViewer(ctx) {
   }
 
   let reelHoldPointerId = null;
+  let pumpHoldPointerId = null;
+  let rpTrackPointerId = null;
+
+  function syncPumpButtons() {
+    const active = state.demo && ROD_PITCH.pumping && !CHALLENGE.outcome;
+    const disabled = !isAssembled() || !!CHALLENGE.outcome;
+    const panelBtn = detail.querySelector('[data-dg="pump-hold"]');
+    if (panelBtn) {
+      panelBtn.classList.toggle('is-pumping', active);
+      panelBtn.setAttribute('aria-pressed', String(active));
+      panelBtn.textContent = active ? i18n.t('rodPumping') : i18n.t('rodPumpHold');
+      panelBtn.disabled = disabled;
+    }
+    if (rpPumpBtn) {
+      rpPumpBtn.classList.toggle('is-pumping', active);
+      rpPumpBtn.setAttribute('aria-pressed', String(active));
+      rpPumpBtn.textContent = active ? i18n.t('rodPumpingShort') : i18n.t('rodPumpBtn');
+      rpPumpBtn.disabled = disabled;
+    }
+  }
+
+  function syncRodPitchHud(force = false) {
+    if (!rodPitchHudEl) return;
+    if (!state.demo) {
+      rodPitchHudEl.hidden = true;
+      return;
+    }
+    rodPitchHudEl.hidden = false;
+    const degInt = Math.round(ROD_PITCH.deg);
+    const zone = classifyRodPitch(ROD_PITCH.deg);
+    if (!force && degInt === ROD_PITCH.lastHudDeg && zone === ROD_PITCH.lastHudZone) return;
+    ROD_PITCH.lastHudDeg = degInt;
+    ROD_PITCH.lastHudZone = zone;
+    const pct = Math.max(0, Math.min(100, ((ROD_PITCH.deg - ROD_PITCH_MIN_DEG) / (ROD_PITCH_MAX_DEG - ROD_PITCH_MIN_DEG)) * 100));
+    rodPitchHudEl.dataset.zone = zone;
+    if (rpDegEl) rpDegEl.textContent = `${degInt}°`;
+    if (rpZoneEl) {
+      const zoneKeys = {
+        low: 'rodZoneLow',
+        mid: 'rodZoneMid',
+        sweet: 'rodZoneSweet',
+        warn: 'rodZoneWarn',
+        'high-stick': 'rodZoneHigh',
+      };
+      rpZoneEl.textContent = i18n.t(zoneKeys[zone] || 'rodZoneSweet');
+    }
+    if (rpFillEl) rpFillEl.style.height = `${pct.toFixed(1)}%`;
+    if (rpThumbEl) rpThumbEl.style.bottom = `${pct.toFixed(1)}%`;
+    if (rpTrackEl) {
+      rpTrackEl.setAttribute('aria-valuenow', String(degInt));
+      rpTrackEl.setAttribute('aria-valuetext', `${degInt}°`);
+    }
+  }
+
+  function setRodPitchTarget(deg, snapNow = false) {
+    const clamped = Math.max(ROD_PITCH_MIN_DEG, Math.min(ROD_PITCH_MAX_DEG, Number.isFinite(deg) ? deg : ROD_PITCH_DEFAULT_DEG));
+    ROD_PITCH.targetDeg = clamped;
+    if (snapNow) {
+      ROD_PITCH.deg = clamped;
+      ROD_PITCH.vel = 0;
+      applyRootPitch(clamped);
+      syncRodPitchHud(true);
+    }
+  }
+
+  function startRodPump() {
+    if (!state.demo || !isAssembled() || CHALLENGE.outcome) return;
+    ROD_PITCH.pumping = true;
+    setRodPitchTarget(58, false);
+    syncPumpButtons();
+  }
+
+  function stopRodPump(dropToWindDown = true) {
+    pumpHoldPointerId = null;
+    if (!ROD_PITCH.pumping) {
+      syncPumpButtons();
+      return;
+    }
+    ROD_PITCH.pumping = false;
+    if (dropToWindDown && state.demo && !CHALLENGE.outcome) {
+      setRodPitchTarget(14, false);
+    }
+    syncPumpButtons();
+  }
+
+  function clearRodPitchInputs() {
+    ROD_PITCH.keyUp = false;
+    ROD_PITCH.keyDown = false;
+    ROD_PITCH.btnUp = false;
+    ROD_PITCH.btnDown = false;
+    stopRodPump(false);
+  }
+
+  function pitchFromTrackClientY(clientY) {
+    if (!rpTrackEl) return ROD_PITCH_DEFAULT_DEG;
+    const rect = rpTrackEl.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, 1 - (clientY - rect.top) / Math.max(1, rect.height)));
+    return ROD_PITCH_MIN_DEG + frac * (ROD_PITCH_MAX_DEG - ROD_PITCH_MIN_DEG);
+  }
+
+  if (rpTrackEl) {
+    rpTrackEl.addEventListener('pointerdown', (e) => {
+      if (!state.demo || CHALLENGE.outcome) return;
+      e.preventDefault();
+      e.stopPropagation();
+      rpTrackPointerId = e.pointerId;
+      ROD_PITCH.pumping = false;
+      syncPumpButtons();
+      try { rpTrackEl.setPointerCapture(e.pointerId); } catch (err) {}
+      setRodPitchTarget(pitchFromTrackClientY(e.clientY), false);
+    });
+    rpTrackEl.addEventListener('pointermove', (e) => {
+      if (rpTrackPointerId === null || e.pointerId !== rpTrackPointerId) return;
+      e.preventDefault();
+      setRodPitchTarget(pitchFromTrackClientY(e.clientY), false);
+    });
+    const endTrackDrag = (e) => {
+      if (rpTrackPointerId !== null && e.pointerId === rpTrackPointerId) rpTrackPointerId = null;
+    };
+    rpTrackEl.addEventListener('pointerup', endTrackDrag);
+    rpTrackEl.addEventListener('pointercancel', endTrackDrag);
+    rpTrackEl.addEventListener('keydown', (e) => {
+      if (!state.demo || CHALLENGE.outcome) return;
+      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        setRodPitchTarget(ROD_PITCH.targetDeg + 5, false);
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setRodPitchTarget(ROD_PITCH.targetDeg - 5, false);
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        setRodPitchTarget(ROD_PITCH_MIN_DEG, false);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        setRodPitchTarget(ROD_PITCH_MAX_DEG, false);
+      }
+    });
+  }
+
+  if (rodPitchHudEl) {
+    rodPitchHudEl.addEventListener('wheel', (e) => {
+      if (!state.demo || CHALLENGE.outcome) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const step = e.deltaY < 0 ? 5 : -5;
+      ROD_PITCH.pumping = false;
+      syncPumpButtons();
+      setRodPitchTarget(ROD_PITCH.targetDeg + step, false);
+    }, { passive: false });
+  }
+
+  if (rpUpBtn) {
+    rpUpBtn.addEventListener('pointerdown', (e) => {
+      if (!state.demo || CHALLENGE.outcome) return;
+      e.preventDefault();
+      ROD_PITCH.pumping = false;
+      ROD_PITCH.btnUp = true;
+      setRodPitchTarget(ROD_PITCH.targetDeg + 4, false);
+    });
+    const stopUp = () => { ROD_PITCH.btnUp = false; };
+    rpUpBtn.addEventListener('pointerup', stopUp);
+    rpUpBtn.addEventListener('pointercancel', stopUp);
+    rpUpBtn.addEventListener('pointerleave', stopUp);
+  }
+  if (rpDownBtn) {
+    rpDownBtn.addEventListener('pointerdown', (e) => {
+      if (!state.demo || CHALLENGE.outcome) return;
+      e.preventDefault();
+      ROD_PITCH.pumping = false;
+      ROD_PITCH.btnDown = true;
+      setRodPitchTarget(ROD_PITCH.targetDeg - 4, false);
+    });
+    const stopDown = () => { ROD_PITCH.btnDown = false; };
+    rpDownBtn.addEventListener('pointerup', stopDown);
+    rpDownBtn.addEventListener('pointercancel', stopDown);
+    rpDownBtn.addEventListener('pointerleave', stopDown);
+  }
+  if (rpPumpBtn) {
+    rpPumpBtn.addEventListener('pointerdown', (e) => {
+      if (!state.demo || CHALLENGE.outcome) return;
+      e.preventDefault();
+      pumpHoldPointerId = e.pointerId;
+      try { rpPumpBtn.setPointerCapture(e.pointerId); } catch (err) {}
+      startRodPump();
+    });
+    rpPumpBtn.addEventListener('lostpointercapture', () => stopRodPump(true));
+  }
 
   function syncReelHoldButton() {
     const btn = detail.querySelector('[data-dg="reel-hold"]');
@@ -1454,6 +1736,7 @@ function initViewer(ctx) {
     btn.setAttribute('aria-pressed', String(active));
     btn.textContent = active ? i18n.t('dragReeling') : i18n.t('dragHoldToReel');
     btn.disabled = !isAssembled() || !!CHALLENGE.outcome || DRAG.fishDist <= LANDED_DIST_M;
+    syncPumpButtons();
   }
 
   function startDemoReel() {
@@ -1501,6 +1784,15 @@ function initViewer(ctx) {
       } else if (CHALLENGE.failReason === 'reeled-against-push') {
         foReason.textContent = i18n.t('failReeledPush');
         foTip.textContent = i18n.t('tipReeledPush');
+      } else if (CHALLENGE.failReason === 'high-stick') {
+        foReason.textContent = i18n.t('failHighStick');
+        foTip.textContent = i18n.t('tipHighStick');
+      } else if (CHALLENGE.failReason === 'rod-too-low') {
+        foReason.textContent = i18n.t('failRodTooLow');
+        foTip.textContent = i18n.t('tipRodTooLow');
+      } else if (CHALLENGE.failReason === 'slack-line') {
+        foReason.textContent = i18n.t('failSlackLine');
+        foTip.textContent = i18n.t('tipSlackLine');
       } else {
         foReason.textContent = i18n.t(isSquid ? 'failDragTightSquid' : 'failDragTightBass');
         foTip.textContent = i18n.t(isSquid ? 'tipDragTightSquid' : 'tipDragTightBass');
@@ -1550,6 +1842,9 @@ function initViewer(ctx) {
         const MAP = {
           'stop-reeling': { key: 'hudStopReeling', tone: 'danger' },
           'drag-tight': { key: 'hudDragTight', tone: 'danger' },
+          'high-stick': { key: 'hudHighStick', tone: 'danger' },
+          'raise-rod': { key: 'hudRaiseRod', tone: 'danger' },
+          'slack-line': { key: 'hudSlackLine', tone: 'warn' },
           'low-spool': { key: 'hudLowSpool', tone: 'danger' },
           telegraph: { key: 'hudTelegraph', tone: 'warn' },
           'reel-now': { key: 'hudReelNow', tone: 'rest' },
@@ -1578,6 +1873,7 @@ function initViewer(ctx) {
     DRAG.pull = 0;
     DRAG.status = CHALLENGE.failReason === 'spooled' ? 'Line exhausted' : 'Escaped';
     stopDemoReel();
+    clearRodPitchInputs();
     setSpin(false);
     stopDrag(true);
     overlayDismissed = false;
@@ -1603,6 +1899,7 @@ function initViewer(ctx) {
     DRAG.pull = 0;
     DRAG.status = 'Landed';
     stopDemoReel();
+    clearRodPitchInputs();
     setSpin(false);
     stopDrag(true);
     overlayDismissed = false;
@@ -1616,9 +1913,10 @@ function initViewer(ctx) {
       status: DRAG.status,
       fishDistM: DRAG.fishDist,
     });
-    const rec = playground.recordCatch(DRAG.verdict);
+    const rec = playground.recordCatch(DRAG.verdict, { pumpCount: CHALLENGE.pumpCount });
     syncPlaygroundUI();
     if (rec.badge) showToast(rec.badge);
+    if (rec.extraBadge) setTimeout(() => showToast(rec.extraBadge), 1800);
     playVictorySound();
     renderFightOverlay();
     syncFightHudAndDanger();
@@ -1647,7 +1945,7 @@ function initViewer(ctx) {
 
   function syncMarineImmediate() {
     const currentLimit = dragLimit(DRAG.kg, LINE.rFull, packRadius(), DRAG.omega > 0);
-    rod.getTipPoint(rodTipTmp);
+    getWorldRodTip(rodTipWorldTmp);
     marine.update({
       dt: 0,
       snap: true,
@@ -1661,7 +1959,7 @@ function initViewer(ctx) {
       running: DRAG.run,
       escaped: CHALLENGE.outcome === 'escaped',
       escapeElapsed: CHALLENGE.escapeElapsed,
-      rodTipPos: rodTipTmp,
+      rodTipPos: rodTipWorldTmp,
     });
     marine.getCreaturePosition(fishPosTmp);
     rod.update({
@@ -1670,6 +1968,7 @@ function initViewer(ctx) {
       pullKgf: CHALLENGE.outcome === 'escaped' ? 0 : (DRAG.run ? DRAG.pull : (DRAG.fishDist > LANDED_DIST_M ? 0.08 : 0)),
       slipSpeedMs: DRAG.v,
       fishPos: fishPosTmp,
+      rodPitchDeg: ROD_PITCH.deg,
     });
   }
 
@@ -1697,6 +1996,8 @@ function initViewer(ctx) {
       overlayDismissed = false;
       resetFightChallenge(CHALLENGE, DRAG.startDist);
       resetDragRun();
+      clearRodPitchInputs();
+      setRodPitchTarget(ROD_PITCH_DEFAULT_DEG, true);
       explodeInput.value = 0;
       state.explode = 0;
       applyExplode();
@@ -1711,6 +2012,9 @@ function initViewer(ctx) {
       setDockActive('fight');
     } else {
       cancelDragRun();
+      clearRodPitchInputs();
+      ROD_PITCH.retrieveMult = 1.0;
+      setRodPitchTarget(0, true);
       overlayDismissed = false;
       resetFightChallenge(CHALLENGE, DRAG.startDist);
       renderFightOverlay();
@@ -1722,6 +2026,7 @@ function initViewer(ctx) {
       setDockActive('hero');
     }
     syncStudioFloor();
+    syncRodPitchHud(true);
     renderDetail();
     renderFightOverlay();
     syncFightHudAndDanger();
@@ -1763,6 +2068,8 @@ function initViewer(ctx) {
 
   function restoreDragFill() {
     resetDragRun();
+    clearRodPitchInputs();
+    if (state.demo) setRodPitchTarget(ROD_PITCH_DEFAULT_DEG, true);
     overlayDismissed = false;
     resetFightChallenge(CHALLENGE, DRAG.startDist);
     DRAG.fishDist = DRAG.startDist;
@@ -1807,44 +2114,67 @@ function initViewer(ctx) {
     drawDragChart();
   }
 
-  // Tactile Hold-to-Reel button: turns reel strictly while held, stops immediately on release.
+  // Tactile Hold-to-Reel and Hold-to-Pump buttons
   detail.addEventListener('pointerdown', (e) => {
-    const b = e.target.closest('[data-dg="reel-hold"]');
-    if (!b || b.disabled) return;
-    e.preventDefault();
-    reelHoldPointerId = e.pointerId;
-    try { b.setPointerCapture(e.pointerId); } catch (err) {}
-    startDemoReel();
+    const reelBtn = e.target.closest('[data-dg="reel-hold"]');
+    if (reelBtn && !reelBtn.disabled) {
+      e.preventDefault();
+      reelHoldPointerId = e.pointerId;
+      try { reelBtn.setPointerCapture(e.pointerId); } catch (err) {}
+      startDemoReel();
+      return;
+    }
+    const pumpBtn = e.target.closest('[data-dg="pump-hold"]');
+    if (pumpBtn && !pumpBtn.disabled) {
+      e.preventDefault();
+      pumpHoldPointerId = e.pointerId;
+      try { pumpBtn.setPointerCapture(e.pointerId); } catch (err) {}
+      startRodPump();
+    }
   });
   window.addEventListener('pointerup', (e) => {
     if (reelHoldPointerId !== null && e.pointerId === reelHoldPointerId) stopDemoReel();
+    if (pumpHoldPointerId !== null && e.pointerId === pumpHoldPointerId) stopRodPump(true);
   });
   window.addEventListener('pointercancel', (e) => {
     if (reelHoldPointerId !== null && e.pointerId === reelHoldPointerId) stopDemoReel();
+    if (pumpHoldPointerId !== null && e.pointerId === pumpHoldPointerId) stopRodPump(true);
   });
   detail.addEventListener('lostpointercapture', (e) => {
     if (e.target && e.target.closest && e.target.closest('[data-dg="reel-hold"]')) stopDemoReel();
+    if (e.target && e.target.closest && e.target.closest('[data-dg="pump-hold"]')) stopRodPump(true);
   });
   detail.addEventListener('keydown', (e) => {
-    const b = e.target.closest && e.target.closest('[data-dg="reel-hold"]');
-    if (!b || b.disabled) return;
-    if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+    const reelBtn = e.target.closest && e.target.closest('[data-dg="reel-hold"]');
+    if (reelBtn && !reelBtn.disabled && (e.key === ' ' || e.key === 'Enter') && !e.repeat) {
       e.preventDefault();
       startDemoReel();
+      return;
+    }
+    const pumpBtn = e.target.closest && e.target.closest('[data-dg="pump-hold"]');
+    if (pumpBtn && !pumpBtn.disabled && (e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+      e.preventDefault();
+      startRodPump();
     }
   });
   detail.addEventListener('keyup', (e) => {
-    const b = e.target.closest && e.target.closest('[data-dg="reel-hold"]');
-    if (!b) return;
-    if (e.key === ' ' || e.key === 'Enter') {
+    const reelBtn = e.target.closest && e.target.closest('[data-dg="reel-hold"]');
+    if (reelBtn && (e.key === ' ' || e.key === 'Enter')) {
       e.preventDefault();
       stopDemoReel();
+      return;
+    }
+    const pumpBtn = e.target.closest && e.target.closest('[data-dg="pump-hold"]');
+    if (pumpBtn && (e.key === ' ' || e.key === 'Enter')) {
+      e.preventDefault();
+      stopRodPump(true);
     }
   });
   detail.addEventListener('focusout', (e) => {
     if (e.target && e.target.closest && e.target.closest('[data-dg="reel-hold"]')) stopDemoReel();
+    if (e.target && e.target.closest && e.target.closest('[data-dg="pump-hold"]')) stopRodPump(true);
   });
-  window.addEventListener('blur', () => stopDemoReel());
+  window.addEventListener('blur', () => { stopDemoReel(); clearRodPitchInputs(); });
 
   detail.addEventListener('click', (e) => {
     const f = e.target.closest('[data-fish]');
@@ -2217,6 +2547,22 @@ function initViewer(ctx) {
         setSpin(!state.spin);
       }
     }
+    else if ((key === 'w' || key === 'arrowup') && state.demo && !CHALLENGE.outcome) {
+      if (e.target !== rpTrackEl) {
+        e.preventDefault();
+        ROD_PITCH.pumping = false;
+        syncPumpButtons();
+        ROD_PITCH.keyUp = true;
+      }
+    }
+    else if ((key === 's' || key === 'arrowdown') && state.demo && !CHALLENGE.outcome) {
+      if (e.target !== rpTrackEl) {
+        e.preventDefault();
+        ROD_PITCH.pumping = false;
+        syncPumpButtons();
+        ROD_PITCH.keyDown = true;
+      }
+    }
     else if (key === 'x') setXray(!state.xray);
     else if (key === 'd') { const on = !state.demo; setDemo(on); if (!on) goHome(pickables); }
     else if (key === 'b' && isAssembled() && !state.demo) { setBail(!state.bailTarget); if (state.bailTarget) { setSpin(false); stopDemoReel(); } }
@@ -2235,7 +2581,10 @@ function initViewer(ctx) {
     }
   });
   window.addEventListener('keyup', (e) => {
+    const key = e.key.toLowerCase();
     if ((e.key === ' ' || e.key === 'Enter') && state.demo) stopDemoReel();
+    if (key === 'w' || key === 'arrowup') ROD_PITCH.keyUp = false;
+    if (key === 's' || key === 'arrowdown') ROD_PITCH.keyDown = false;
   });
 
   function applyExplode() {
@@ -2337,30 +2686,31 @@ function initViewer(ctx) {
         const tipY = LP[tipIdx].y;
         const tipZ = LP[tipIdx].z;
         if (CHALLENGE.outcome === 'escaped') {
-          // Snapped / loose braid dangling & gently swaying below the flexed tip-top while the fish escapes!
+          // Snapped / loose braid dangling straight down in world space below the flexed tip-top!
           const sway = Math.sin(performance.now() * 0.0036);
           const looseSegs = 12;
+          rootToWorldMirror(LP[tipIdx], rodTipWorldTmp);
           for (let k = 1; k <= looseSegs; k++) {
             const f = k / looseSegs;
-            pt(
-              tipX + f * 7.5 + sway * f * f * 2.2,
-              tipY - f * 17.5 - (1 - Math.cos(f * Math.PI * 0.5)) * 2.5,
-              tipZ + Math.cos(performance.now() * 0.0028 + f * 3.0) * f * 1.4
+            danglingWorldTmp.set(
+              rodTipWorldTmp.x + f * 7.5 + sway * f * f * 2.2,
+              rodTipWorldTmp.y - f * 17.5 - (1 - Math.cos(f * Math.PI * 0.5)) * 2.5,
+              rodTipWorldTmp.z + Math.cos(performance.now() * 0.0028 + f * 3.0) * f * 1.4
             );
+            worldMirrorToRoot(danglingWorldTmp, danglingLocalTmp);
+            pt(danglingLocalTmp.x, danglingLocalTmp.y, danglingLocalTmp.z);
           }
           tagStart = tipIdx;
           tagSpanLimit = 0;
         } else {
           const fishPts = marine.getLineWaypoints();
-          const firstFishPt = fishPts[0] || marine.getAttachPoint(fishAttach);
+          const firstFishWorld = fishPts[0] || marine.getAttachPoint(fishAttach);
           const activePull = DRAG.run ? DRAG.pull : (state.demoReeling && DRAG.fishDist > LANDED_DIST_M ? 0.8 : 0.15);
           const slackDip = Math.max(0.05, 0.85 / (1 + activePull * 2.0));
+          // Transform world-space creature waypoints into pitched root local space so free braid stays exact!
           if (fishPts.length > 1) {
-            // Smooth two-part curve: tensioned catenary to approach point near the flank,
-            // then a continuous quadratic Bezier around the Sea Bass's outside flank to the jaw lure
-            // so there is zero sharp corner and zero body clipping.
-            const flankPt = fishPts[0];
-            const attachPt = fishPts[1];
+            const flankPt = worldMirrorToRoot(fishPts[0], fishLocalTmpA);
+            const attachPt = worldMirrorToRoot(fishPts[1], fishLocalTmpB);
             const leadT = 0.80;
             const ax = tipX + (flankPt.x - tipX) * leadT;
             const ay = tipY + (flankPt.y - tipY) * leadT - slackDip * 4 * leadT * (1 - leadT);
@@ -2385,6 +2735,7 @@ function initViewer(ctx) {
               );
             }
           } else {
+            const firstFishPt = worldMirrorToRoot(firstFishWorld, fishLocalTmpA);
             const segs = 18;
             for (let k = 1; k <= segs; k++) {
               const f = k / segs;
@@ -2499,7 +2850,7 @@ function initViewer(ctx) {
     }
     let da = (manualAngle || 0) + takeStepAngle(dt);
     if (state.demo && state.demoReeling && !crank) {
-      const reelSpeed = Math.max(1.8, state.speed);
+      const reelSpeed = Math.max(1.8, state.speed) * (ROD_PITCH.retrieveMult || 1.0);
       da += dt * Math.PI * 2 * reelSpeed;
     } else if (state.spin && !crank) {
       da += dt * Math.PI * 2 * state.speed;
@@ -2510,7 +2861,10 @@ function initViewer(ctx) {
   let last = performance.now();
   document.addEventListener('visibilitychange', () => {
     last = performance.now();
-    if (document.hidden) stopDemoReel();
+    if (document.hidden) {
+      stopDemoReel();
+      clearRodPitchInputs();
+    }
   });
 
   function frame(now) {
@@ -2518,6 +2872,17 @@ function initViewer(ctx) {
     last = now;
     const count = Math.max(1, Math.ceil(dt * 120));
     const manualReeling = state.manualAngle > 0 || stepRemaining > 0;
+    if (state.demo && !CHALLENGE.outcome && dt > 0) {
+      const pitchKeyDir = (ROD_PITCH.keyUp || ROD_PITCH.btnUp ? 1 : 0) - (ROD_PITCH.keyDown || ROD_PITCH.btnDown ? 1 : 0);
+      if (pitchKeyDir !== 0) {
+        setRodPitchTarget(ROD_PITCH.targetDeg + pitchKeyDir * 56 * dt, false);
+      }
+      stepRodPitch(ROD_PITCH, ROD_PITCH.targetDeg, dt, ROD_PITCH);
+      applyRootPitch(ROD_PITCH.deg);
+    } else if (state.demo) {
+      ROD_PITCH.vel = 0;
+      ROD_PITCH.retrieveMult = 1.0;
+    }
     if (dt > 0 && !(state.demo && CHALLENGE.outcome)) {
       for (let s = 0; s < count; s++) simulateStep(dt / count, state.manualAngle / count);
       state.manualAngle = 0;
@@ -2529,15 +2894,43 @@ function initViewer(ctx) {
       const reelLoad = DRAG.fish === 'bass' ? 1.15 : DRAG.fish === 'bigsquid' ? 0.75 : 0.45;
       const isEscaped = CHALLENGE.outcome === 'escaped';
       const isWon = CHALLENGE.outcome === 'won';
+      const isReelingNow = state.demoReeling || state.spin || manualReeling;
+
+      // Pump & Wind kinematics: lifting pulls the fish in using rod leverage; lowering while reeling boosts retrieve speed
+      const pumpStep = !CHALLENGE.outcome
+        ? computePumpStep({
+            pitchDeg: ROD_PITCH.deg,
+            pitchVelDegS: ROD_PITCH.vel,
+            reeling: isReelingNow,
+            running: DRAG.run,
+            fishDistM: DRAG.fishDist,
+            dt,
+          })
+        : { liftGainM: 0, retrieveMultiplier: 1.0, pumpLoadKgf: 0 };
+      ROD_PITCH.retrieveMult = pumpStep.retrieveMultiplier;
+
+      if (!CHALLENGE.outcome && !DRAG.run && pumpStep.liftGainM > 0) {
+        if (!CHALLENGE.active) {
+          CHALLENGE.active = true;
+          CHALLENGE.phase = 'rest';
+          CHALLENGE.phaseTimer = 1.6;
+          CHALLENGE.maxDistM = Math.max(CHALLENGE.maxDistM, DRAG.fishDist);
+        }
+        DRAG.fishDist = stepFightDistance(DRAG.fishDist, 0, pumpStep.liftGainM);
+        if (DRAG.fishDist <= LANDED_DIST_M) {
+          handleFightWin();
+        }
+      }
+
       const fightPull = isEscaped
         ? 0
         : isWon
           ? 0.06
           : DRAG.run
-            ? DRAG.pull
+            ? DRAG.pull + pumpStep.pumpLoadKgf * 0.4
             : (state.demoReeling && DRAG.fishDist > LANDED_DIST_M
-              ? reelLoad + 0.14 * Math.sin(elapsed * 6.5)
-              : (DRAG.fishDist > LANDED_DIST_M ? 0.08 : 0));
+              ? reelLoad + 0.14 * Math.sin(elapsed * 6.5) + pumpStep.pumpLoadKgf * 0.5
+              : (DRAG.fishDist > LANDED_DIST_M ? 0.08 + pumpStep.pumpLoadKgf : 0));
 
       // Dramatic GTA-style slow-mo time dilation during the first 2.2 s of the fish escape animation!
       const challengeDt = isEscaped
@@ -2551,8 +2944,10 @@ function initViewer(ctx) {
         slipSpeedMs: DRAG.v,
         fishDistM: DRAG.fishDist,
         lineLeftM: LINE.m,
-        reeling: state.demoReeling || state.spin || manualReeling,
+        reeling: isReelingNow,
         running: DRAG.run,
+        rodPitchDeg: ROD_PITCH.deg,
+        rodPitchVelDegS: ROD_PITCH.vel,
       }, challengeDt);
 
       if (CHALLENGE.stress >= 60 && CHALLENGE.stressRate > 0 && !CHALLENGE.outcome) {
@@ -2569,7 +2964,7 @@ function initViewer(ctx) {
       const nowEscaped = CHALLENGE.outcome === 'escaped';
       const marineDt = nowEscaped ? dt * (CHALLENGE.escapeElapsed < 2.2 ? 0.34 : 0.68) : dt;
 
-      rod.getTipPoint(rodTipTmp);
+      getWorldRodTip(rodTipWorldTmp);
       marine.update({
         dt: marineDt,
         elapsed,
@@ -2582,7 +2977,7 @@ function initViewer(ctx) {
         running: !nowEscaped && DRAG.run,
         escaped: nowEscaped,
         escapeElapsed: CHALLENGE.escapeElapsed,
-        rodTipPos: rodTipTmp,
+        rodTipPos: rodTipWorldTmp,
       });
       marine.getCreaturePosition(fishPosTmp);
       rod.update({
@@ -2591,12 +2986,16 @@ function initViewer(ctx) {
         pullKgf: nowEscaped ? 0 : fightPull,
         slipSpeedMs: nowEscaped ? 0 : DRAG.v,
         fishPos: fishPosTmp,
+        rodPitchDeg: ROD_PITCH.deg,
       });
 
+      syncRodPitchHud();
       syncFightHudAndDanger();
 
       if (DRAG.view === 'fish' && !cameraUserPanned && !drag && pointers.size === 0) {
         applyMarineFraming('fish', true);
+      } else if (DRAG.view === 'rod' && !cameraUserFree && !drag && pointers.size === 0 && Math.abs(ROD_PITCH.vel) > 0.35) {
+        applyMarineFraming('rod', false);
       } else if (DRAG.view === 'fight' && !cameraUserFree && !drag && pointers.size === 0 && !nowEscaped) {
         // Keep Fight view camera rock-steady so you watch the fish bolt across the water!
         // Only widen gently if the fish approaches the right edge of the visible canvas (accounting for side panel offset).
@@ -2609,7 +3008,8 @@ function initViewer(ctx) {
       }
       const bendChanged = Math.abs(Math.round(rod.getBendAngleDeg()) - lastDisplayedBend) >= 1;
       const stressActive = CHALLENGE.stress > 0.2 || CHALLENGE.stressRate !== 0;
-      if ((DRAG.run || DRAG.v || state.demoReeling || bendChanged || stressActive || CHALLENGE.active) && now - DRAG.lastDraw > 40) {
+      const pitchMoving = Math.abs(ROD_PITCH.vel) > 0.3;
+      if ((DRAG.run || DRAG.v || state.demoReeling || bendChanged || stressActive || pitchMoving || CHALLENGE.active) && now - DRAG.lastDraw > 40) {
         DRAG.lastDraw = now;
         updateDragReadouts();
         if (DRAG.run || DRAG.v) drawDragChart();
@@ -2680,6 +3080,10 @@ function initViewer(ctx) {
     lineGroup,
     DRAG,
     CHALLENGE,
+    ROD_PITCH,
+    setRodPitchTarget,
+    startRodPump,
+    stopRodPump,
     dragStep,
     setDemo,
     setDragView,

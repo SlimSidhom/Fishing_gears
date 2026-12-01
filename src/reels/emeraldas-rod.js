@@ -5,6 +5,7 @@ import {
   ROD_ORIGIN_X,
   ROD_ORIGIN_Y,
   computeRodCurve,
+  effectiveRodLoadKgf,
   sampleRodCurve,
   stepRodDynamics,
 } from '../physics/rod-bend.js';
@@ -1303,11 +1304,14 @@ export function createEmeraldasRod(root) {
     internalElapsed += dt;
     const elapsed = Number.isFinite(p.elapsed) ? p.elapsed : internalElapsed;
     const pullKgf = Number.isFinite(p.pullKgf) ? Math.max(0, p.pullKgf) : 0;
+    const effectivePullKgf = Number.isFinite(p.rodPitchDeg)
+      ? effectiveRodLoadKgf(pullKgf, p.rodPitchDeg)
+      : pullKgf;
     const slipSpeedMs = Number.isFinite(p.slipSpeedMs) ? Math.max(0, p.slipSpeedMs) : 0;
     const fishPos = p.fishPos;
 
     // 1. Crisp carbon ML spring-mass load dynamics (in-place, zero allocation)
-    stepRodDynamics(dynState, pullKgf, dt, dynState);
+    stepRodDynamics(dynState, effectivePullKgf, dt, dynState);
 
     // 2. Smooth lateral tracking toward darting fish Z coordinate (in root local space)
     const targetLat =

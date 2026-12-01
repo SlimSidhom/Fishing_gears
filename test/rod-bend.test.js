@@ -5,9 +5,16 @@ import {
   ROD_LENGTH_CM,
   ROD_ORIGIN_X,
   ROD_ORIGIN_Y,
+  ROD_PITCH_DEFAULT_DEG,
+  ROD_PITCH_MAX_DEG,
+  ROD_PITCH_MIN_DEG,
+  classifyRodPitch,
+  computePumpStep,
   computeRodCurve,
+  effectiveRodLoadKgf,
   sampleRodCurve,
   stepRodDynamics,
+  stepRodPitch,
 } from '../src/physics/rod-bend.js';
 
 function polylineLength(points) {
@@ -162,4 +169,71 @@ test('stepRodDynamics converges smoothly toward target pull without NaN or insta
   assert(Number.isFinite(safeNeg.load) && Math.abs(safeNeg.load) < 0.02);
   const safeNan = stepRodDynamics(null, Number.NaN, Number.NaN);
   assert.deepEqual(safeNan, { load: 0, vel: 0 });
+});
+
+test('effectiveRodLoadKgf scales blank load realistically from 0 deg low stance to 60 deg fighting arc', () => {
+  const low = effectiveRodLoadKgf(3.0, 0);
+  const mid = effectiveRodLoadKgf(3.0, 35);
+  const high = effectiveRodLoadKgf(3.0, 60);
+  assert(low > 0.8 && low < mid, `expected low stance (${low}) < mid (${mid})`);
+  assert(mid < high && high <= 3.6, `expected mid (${mid}) < high (${high})`);
+  assert.equal(effectiveRodLoadKgf(0, 55), 0);
+
+  assert.equal(classifyRodPitch(5), 'low');
+  assert.equal(classifyRodPitch(20), 'mid');
+  assert.equal(classifyRodPitch(50), 'sweet');
+  assert.equal(classifyRodPitch(70), 'warn');
+  assert.equal(classifyRodPitch(80), 'high-stick');
+});
+
+test('stepRodPitch converges critically damped without overshoot and clamps cleanly to [0, 85]', () => {
+  let st = { deg: 15, vel: 0 };
+  for (let i = 0; i < 60; i++) {
+    st = stepRodPitch(st, 60, 1 / 60);
+    assert(st.deg >= ROD_PITCH_MIN_DEG && st.deg <= 60.001, `unexpected overshoot: ${st.deg}`);
+  }
+  assert(Math.abs(st.deg - 60) < 0.05);
+
+  const clampedHi = stepRodPitch({ deg: ROD_PITCH_DEFAULT_DEG, vel: 0 }, 140, 2.0);
+  assert.equal(clampedHi.deg, ROD_PITCH_MAX_DEG);
+  const clampedLo = stepRodPitch({ deg: ROD_PITCH_DEFAULT_DEG, vel: 0 }, -20, 2.0);
+  assert.equal(clampedLo.deg, ROD_PITCH_MIN_DEG);
+});
+
+test('computePumpStep rewards Lift -> Drop & Reel rhythm with lift gain and retrieve speed boost', () => {
+  // Lifting during rest pulls the fish closer and adds tactile rod bend load
+  const lift = computePumpStep({
+    pitchDeg: 42,
+    pitchVelDegS: 50,
+    reeling: false,
+    running: false,
+    fishDistM: 12,
+    dt: 0.1,
+  });
+  assert(lift.liftGainM > 0.05 && lift.liftGainM < 0.5, `unexpected liftGainM: ${lift.liftGainM}`);
+  assert(lift.pumpLoadKgf > 0.3);
+  assert.equal(lift.retrieveMultiplier, 1.0);
+
+  // Lowering while holding Reel boosts retrieve speed smoothly
+  const dropReel = computePumpStep({
+    pitchDeg: 32,
+    pitchVelDegS: -55,
+    reeling: true,
+    running: false,
+    fishDistM: 12,
+    dt: 0.1,
+  });
+  assert.equal(dropReel.liftGainM, 0);
+  assert(dropReel.retrieveMultiplier > 1.4 && dropReel.retrieveMultiplier <= 1.65);
+
+  // During a fish surge, lifting does not cheat-pull the fish in
+  const surgeLift = computePumpStep({
+    pitchDeg: 45,
+    pitchVelDegS: 50,
+    reeling: false,
+    running: true,
+    fishDistM: 12,
+    dt: 0.1,
+  });
+  assert.equal(surgeLift.liftGainM, 0);
 });

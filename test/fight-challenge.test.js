@@ -228,4 +228,119 @@ test('emptying the spool immediately causes a spooled escape and reset clears st
   assert.equal(ch.outcome, null);
   assert.equal(ch.stress, 0);
   assert.equal(ch.escapeElapsed, 0);
+  assert.equal(ch.pumpCount, 0);
+});
+
+test('high-sticking past 75 deg under load warns and causes high-stick escape', () => {
+  const ch = createFightChallenge();
+  beginFightSurge(ch, 12);
+
+  let sawWarn = false;
+  let escaped = false;
+  for (let i = 0; i < 40; i++) {
+    const res = stepFightChallenge(ch, {
+      species: 'bass',
+      pullKgf: 3.0,
+      dragLimitKgf: 2.0, // safe drag, not reeling — ONLY mistake is high-sticking at 82 deg!
+      slipSpeedMs: 0.8,
+      fishDistM: 12,
+      lineLeftM: 150,
+      reeling: false,
+      running: true,
+      rodPitchDeg: 82,
+      rodPitchVelDegS: 0,
+    }, 0.05);
+    if (ch.warningCode === 'high-stick') sawWarn = true;
+    if (res.justEscaped) {
+      escaped = true;
+      break;
+    }
+  }
+
+  assert.equal(sawWarn, true);
+  assert.equal(escaped, true);
+  assert.equal(ch.failReason, 'high-stick');
+});
+
+test('pointing rod too low (< 12 deg) during a surge removes cushion and causes rod-too-low escape', () => {
+  const ch = createFightChallenge();
+  beginFightSurge(ch, 10);
+
+  let sawWarn = false;
+  let escaped = false;
+  for (let i = 0; i < 50; i++) {
+    const res = stepFightChallenge(ch, {
+      species: 'bigsquid',
+      pullKgf: 2.1,
+      dragLimitKgf: 1.5, // safe drag, not reeling — ONLY mistake is rod pointed straight at 4 deg!
+      slipSpeedMs: 0.9,
+      fishDistM: 10,
+      lineLeftM: 150,
+      reeling: false,
+      running: true,
+      rodPitchDeg: 4,
+      rodPitchVelDegS: 0,
+    }, 0.05);
+    if (ch.warningCode === 'raise-rod') sawWarn = true;
+    if (res.justEscaped) {
+      escaped = true;
+      break;
+    }
+  }
+
+  assert.equal(sawWarn, true);
+  assert.equal(escaped, true);
+  assert.equal(ch.failReason, 'rod-too-low');
+});
+
+test('dropping rod rapidly without reeling warns slack-line, while clean Lift -> Drop & Reel tracks pumps', () => {
+  const ch = createFightChallenge();
+  beginFightSurge(ch, 10);
+  enterFightRest(ch);
+
+  // Fast drop without reeling builds slack stress & warning
+  stepFightChallenge(ch, {
+    species: 'bass',
+    pullKgf: 0.08,
+    dragLimitKgf: 2.2,
+    slipSpeedMs: 0,
+    fishDistM: 10,
+    lineLeftM: 150,
+    reeling: false,
+    running: false,
+    rodPitchDeg: 25,
+    rodPitchVelDegS: -45,
+  }, 0.15);
+  assert.equal(ch.warningCode, 'slack-line');
+  assert(ch.stress > 4);
+
+  // Clean pump cycle: lift to 54 deg, then lower to 18 deg while reeling -> pumpCount increments and stress recovers!
+  stepFightChallenge(ch, {
+    species: 'bass',
+    pullKgf: 0.4,
+    dragLimitKgf: 2.2,
+    slipSpeedMs: 0,
+    fishDistM: 9.5,
+    lineLeftM: 150,
+    reeling: false,
+    running: false,
+    rodPitchDeg: 54,
+    rodPitchVelDegS: 30,
+  }, 0.1);
+  assert.equal(ch.pumpState, 'lifted');
+
+  stepFightChallenge(ch, {
+    species: 'bass',
+    pullKgf: 1.15,
+    dragLimitKgf: 2.2,
+    slipSpeedMs: 0,
+    fishDistM: 8.8,
+    lineLeftM: 150,
+    reeling: true,
+    running: false,
+    rodPitchDeg: 18,
+    rodPitchVelDegS: -40,
+  }, 0.1);
+  assert.equal(ch.pumpCount, 1);
+  assert.equal(ch.pumpState, 'ready');
 });
