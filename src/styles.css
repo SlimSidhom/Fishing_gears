@@ -2498,3 +2498,17 @@ kbd {
     backdrop-filter: blur(10px);
   }
 }
+
+/* Touch screens: 44px targets for panel controls and pills, 40px for the
+   view rail, and taller range tracks so the thumb is easy to catch. */
+@media (pointer: coarse) {
+  .btn, .pill-btn { min-height: 44px; }
+  .part { min-height: 44px; }
+  .dock-btn { height: 40px; }
+  .slider input { height: 32px; }
+}
+
+/* Phones: the line chip sits under the title (placed by the scene's resize), full width. */
+@media (max-width: 760px) {
+  .linechip { max-width: calc(100vw - 24px); }
+}
