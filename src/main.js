@@ -520,7 +520,7 @@ function initViewer(ctx) {
     xray: false,
     spin: false,
     demoReeling: false,
-    pins: true,
+    pins: !(window.matchMedia && window.matchMedia('(max-width: 760px)').matches),   // phones start with labels off
     explode: 0,
     angle: 0,
     speed: 0.5,
@@ -2542,6 +2542,7 @@ function initViewer(ctx) {
     if (stepButton.textContent !== label) stepButton.textContent = label;
   }
 
+  document.getElementById('btn-pins').setAttribute('aria-pressed', String(state.pins));
   document.getElementById('btn-pins').addEventListener('click', (e) => {
     state.pins = !state.pins;
     e.currentTarget.setAttribute('aria-pressed', String(state.pins));

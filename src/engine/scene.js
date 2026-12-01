@@ -217,7 +217,8 @@ export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
     box.getBoundingSphere(sph);
     home.target.copy(sph.center);
     home.target.y += 0.85;
-    home.r = Math.min(R_MAX, fitRadius(sph.radius * 1.02));
+    // Phones frame the reel tighter: the whole-scene sphere includes the rod section and leaves the reel tiny
+    home.r = Math.min(R_MAX, fitRadius(sph.radius * (view.compact ? 0.8 : 1.02)));
     fitShadow(sph.center, sph.radius * 1.05);
     studioFloor.position.set(sph.center.x, box.min.y - 0.45, sph.center.z);
     const span = Math.max(16, sph.radius * 2.25);
@@ -296,6 +297,7 @@ export function createSceneContext({ canvas, app, scaleEl, lineEl }) {
     view.fx = freeW / h;
     view.fy = freeH / h;
     const isDesktop = pr.height > h * 0.6;
+    view.compact = !isDesktop;
     const sb = isDesktop ? 18 : Math.round(ar.bottom - pr.top + 10);
     scaleEl.style.bottom = sb + 'px';
     if (isDesktop) { lineEl.style.top = ''; lineEl.style.bottom = (sb + 56) + 'px'; }
