@@ -324,7 +324,7 @@ h1 small {
   font-variant-numeric: tabular-nums;
 }
 .specs span {
-  font: 700 10.5px/1 var(--font-display);
+  font: 700 11px/1 var(--font-display);
   letter-spacing: .14em;
   text-transform: uppercase;
   color: var(--muted);
@@ -602,7 +602,7 @@ h1 small {
   place-items: center;
   background: var(--accent);
   color: var(--accent-ink);
-  font: 700 10px/1 var(--font-body);
+  font: 700 11px/1 var(--font-body);
 }
 .badge-ico {
   flex: none;
@@ -616,7 +616,7 @@ h1 small {
   font-size: 15px;
 }
 .badge-copy { min-width: 0; }
-.badge-copy h4 {
+.badge-copy h3 {
   margin: 0;
   padding-right: 14px;
   font: 700 12.5px/1.2 var(--font-body);
@@ -663,7 +663,7 @@ kbd {
   border: 1px solid var(--line-strong);
   background: var(--surface-solid);
   color: var(--ink);
-  font: 600 10px/1 var(--font-mono);
+  font: 600 11px/1 var(--font-mono);
   box-shadow: 0 1px 0 var(--line-strong);
 }
 
@@ -749,7 +749,7 @@ kbd {
 .dock-btn kbd {
   min-width: 17px;
   height: 17px;
-  font-size: 9.5px;
+  font-size: 11px;
   opacity: .8;
 }
 .dock-rod {
@@ -926,7 +926,7 @@ kbd {
   width: 100%;
 }
 .rp-title {
-  font: 700 9.5px/1 var(--font-display);
+  font: 700 11px/1 var(--font-display);
   letter-spacing: .12em;
   text-transform: uppercase;
   color: var(--ink-muted);
@@ -937,7 +937,7 @@ kbd {
   color: var(--ink);
 }
 .rp-zone {
-  font: 700 9.5px/1.1 var(--font-display);
+  font: 700 11px/1.1 var(--font-display);
   letter-spacing: .06em;
   text-transform: uppercase;
   color: var(--accent-bright);
@@ -958,7 +958,7 @@ kbd {
   border: 1px solid var(--line);
   background: var(--surface-subtle);
   color: var(--ink);
-  font: 700 10px/1 var(--font-sans);
+  font: 700 11px/1 var(--font-display);
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -1056,7 +1056,7 @@ kbd {
   border: 1.5px solid color-mix(in srgb, var(--egi-bright) 62%, var(--line-strong));
   background: linear-gradient(135deg, color-mix(in srgb, var(--egi) 18%, var(--surface-solid)), var(--surface-solid));
   color: var(--ink);
-  font: 700 10.5px/1.1 var(--font-display);
+  font: 700 11px/1.1 var(--font-display);
   letter-spacing: .08em;
   text-transform: uppercase;
   cursor: pointer;
@@ -1078,7 +1078,7 @@ kbd {
 .rp-pump:disabled { opacity: .42; cursor: not-allowed; }
 
 .rp-keys {
-  font: 600 9.5px/1 var(--font-mono, monospace);
+  font: 600 11px/1 var(--font-mono, monospace);
   color: var(--ink-muted);
   letter-spacing: .04em;
   opacity: .82;
@@ -1206,7 +1206,7 @@ kbd {
 .fight-banner-stats > div { min-width: 0; }
 .fight-banner-stats span {
   display: block;
-  font: 700 10px/1.1 var(--font-display);
+  font: 700 11px/1.1 var(--font-display);
   letter-spacing: .12em;
   text-transform: uppercase;
   color: rgba(214, 228, 236, 0.72);
@@ -1373,7 +1373,7 @@ kbd {
 .toast-copy { min-width: 0; }
 .toast-kicker {
   display: block;
-  font: 700 10.5px/1 var(--font-display);
+  font: 700 11px/1 var(--font-display);
   letter-spacing: .16em;
   text-transform: uppercase;
   color: var(--egi);
@@ -2161,7 +2161,7 @@ kbd {
 }
 .dg-read span {
   display: block;
-  font: 700 10.5px/1.1 var(--font-display);
+  font: 700 11px/1.1 var(--font-display);
   letter-spacing: .1em;
   text-transform: uppercase;
   color: var(--muted);
@@ -2365,13 +2365,13 @@ kbd {
     top: calc(52px + env(safe-area-inset-top, 0px));
   }
   .eyebrow { font-size: 11px; gap: 6px; }
-  .eyebrow-pill { font-size: 9.5px; padding: 2px 6px; }
+  .eyebrow-pill { font-size: 11px; padding: 2px 6px; }
   h1 { font-size: 24px; margin-top: 5px; }
-  h1 small { margin-top: 4px; font-size: 11px; }
+  h1 small { margin-top: 4px; font-size: 12px; }
   .specs { margin-top: 8px; gap: 6px 0; }
   .specs li { padding: 0 8px; }
   .specs b { font-size: 12.5px; }
-  .specs span { font-size: 9px; letter-spacing: .1em; }
+  .specs span { font-size: 11px; letter-spacing: .05em; }
 
   /* Slim floating right-edge dock rail on mobile, clear of title & bottom panel */
   .dock {
@@ -2391,7 +2391,7 @@ kbd {
   .dock-btn {
     height: 27px;
     padding: 0 8px;
-    font-size: 10.5px;
+    font-size: 11px;
     letter-spacing: .04em;
     justify-content: center;
     max-width: 100%;
@@ -2424,7 +2424,7 @@ kbd {
 
   .linechip {
     padding: 4px 8px;
-    font-size: 10.5px;
+    font-size: 11px;
     max-width: calc(100vw - 122px);
   }
 
@@ -2477,7 +2477,7 @@ kbd {
 @media (max-width: 520px) {
   .row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pill-btn { padding: 0 7px; font-size: 11px; }
-  .pill-badges .badge-pill { padding: 2px 6px; font-size: 10px; }
+  .pill-badges .badge-pill { padding: 2px 6px; font-size: 11px; }
 }
 
 /* Reduced Motion Accessibility */

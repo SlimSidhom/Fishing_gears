@@ -167,7 +167,7 @@ Two accents on a deep, cool sea: Tide Teal carries state, Egi Orange carries act
 - **Headline** (800, 24px, 1.05): panel card titles, uppercase.
 - **Title** (700, 12.5px, 1.1, 0.06em): button and dock labels, uppercase.
 - **Body** (400, 14.5px, 1.5): explanations in the panel; 13.5px muted for secondary paragraphs.
-- **Label** (700, 10.5–11.5px, 0.14–0.16em, uppercase): kickers, spec captions, slider labels.
+- **Label** (700, 11–11.5px, 0.05–0.16em, uppercase): kickers, spec captions, slider labels. 11px is the floor for any text.
 - **Data** (600, 15.5px, tabular): specs, readouts, line length, chart values.
 
 ### Named Rules

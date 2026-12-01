@@ -612,7 +612,7 @@ function initViewer(ctx) {
           card.classList.toggle('is-unlocked', b.unlocked);
           card.setAttribute('data-unlocked', String(b.unlocked));
           const copy = i18n.badgeCopy(b.id);
-          const h4 = card.querySelector('h4');
+          const h4 = card.querySelector('h3');
           const p = card.querySelector('p');
           if (h4) h4.textContent = copy.title;
           if (p) p.textContent = copy.desc;
@@ -2859,6 +2859,7 @@ function initViewer(ctx) {
   }
 
   let resizeQueued = false;
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => resizeSoon());
   function resizeSoon() {
     if (resizeQueued) return;
     resizeQueued = true;
