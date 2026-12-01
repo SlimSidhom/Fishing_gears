@@ -22,26 +22,146 @@
   <div class="scale" id="scale" aria-hidden="true"><i></i><b>10 mm</b></div>
   <div class="linechip" id="linechip"><i id="line-sw" aria-hidden="true"></i><span id="line-m"></span><button type="button" id="line-reset" data-i18n="resetLine" hidden>Reset line</button></div>
 
+  <section class="reel-selector" id="reel-selector" role="dialog" aria-modal="true" aria-labelledby="rs-heading" hidden>
+    <div class="rs-shell">
+      <div class="rs-head">
+        <div class="rs-title-block">
+          <h2 class="rs-heading" id="rs-heading" data-i18n="selectorHeading">Choose your reel</h2>
+          <p class="rs-lead" data-i18n="selectorLead">Select a spinning reel to inspect its 3D internals and launch its dedicated drag &amp; fighting simulation.</p>
+        </div>
+        <div class="rs-head-actions">
+          <button type="button" class="rs-lang-btn" id="rs-lang-btn" aria-label="Switch language (English / Français)">
+            <span class="lang-opt is-active" data-lang-opt="en">EN</span>
+            <span class="lang-sep" aria-hidden="true">/</span>
+            <span class="lang-opt" data-lang-opt="fr">FR</span>
+          </button>
+          <button type="button" class="rs-close" id="rs-close" aria-label="Return to active reel" hidden>&times;</button>
+        </div>
+      </div>
+
+      <div class="rs-grid">
+        <article class="rs-card rs-card--emeraldas" data-reel-card="emeraldas-air">
+          <div class="rs-card-top">
+            <div class="rs-emblem" aria-hidden="true">
+              <svg viewBox="0 0 64 36" width="54" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 18c8-9 23-11 38-3-10 8-27 9-38 3Z"/>
+                <path d="M50 15l8-3M50 15l9 1M50 15l7 5"/>
+                <circle cx="24" cy="17" r="2.2" fill="currentColor" stroke="none"/>
+                <path d="M29 22l4 5 5-2"/>
+                <path d="M6 18h6"/>
+              </svg>
+            </div>
+            <span class="rs-year">2025</span>
+          </div>
+
+          <div class="rs-card-head">
+            <h3 class="rs-brand-model">
+              <span class="rs-brand">Daiwa</span>
+              <span class="rs-model">Emeraldas Air <span class="rs-code">PC LT2500-H</span></span>
+            </h3>
+            <p class="rs-discipline" data-i18n="selectorEgingDesc">Coastal Eging · Finesse ATD Type-L drag tuned for squid, big squid &amp; sea bass.</p>
+          </div>
+
+          <dl class="rs-specs">
+            <div><dt data-i18n="specWeight">Weight</dt><dd>175 g</dd></div>
+            <div><dt data-i18n="specGearRatio">Gear ratio</dt><dd>5.7 : 1</dd></div>
+            <div><dt data-i18n="specRetrieve">Rated retrieve</dt><dd>80 cm</dd></div>
+            <div><dt data-i18n="specMaxDrag">Rated max drag</dt><dd>10 kgf</dd></div>
+            <div><dt data-i18n="specBearings">Bearings</dt><dd>12 + 1</dd></div>
+            <div><dt data-i18n="selectorLineCap">PE capacity</dt><dd>PE 0.8 · 200 m</dd></div>
+          </dl>
+
+          <p class="rs-rod-line">
+            <span class="rs-rod-label" data-i18n="selectorPairedRod">Paired rod</span>
+            <span>Daiwa 24 Emeraldas AIR 83ML</span>
+          </p>
+
+          <div class="rs-actions">
+            <button type="button" class="rs-btn rs-btn--primary" data-select-reel="emeraldas-air" data-mode="explore" data-i18n="selectorInspect3D">Inspect 3D Reel</button>
+            <button type="button" class="rs-btn rs-btn--secondary" data-select-reel="emeraldas-air" data-mode="demo" data-i18n="selectorStartEging">Launch Eging Demo</button>
+          </div>
+        </article>
+
+        <article class="rs-card rs-card--stella" data-reel-card="stella-sw-20000">
+          <div class="rs-card-top">
+            <div class="rs-emblem" aria-hidden="true">
+              <svg viewBox="0 0 64 36" width="54" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10 14c10-6 26-7 40-1 3 1.5 3 8.5 0 10-14 6-30 5-40-1-2.5-1.5-2.5-6.5 0-8Z"/>
+                <path d="M10 14c3 2.5 3 5.5 0 8"/>
+                <circle cx="21" cy="17" r="2.2" fill="currentColor" stroke="none"/>
+                <path d="M31 24v5l-3 2M31 29l3 2M52 18h6l3-3M58 18l3 3"/>
+              </svg>
+            </div>
+            <span class="rs-year">2026 · SW-D</span>
+          </div>
+
+          <div class="rs-card-head">
+            <h3 class="rs-brand-model">
+              <span class="rs-brand">Shimano</span>
+              <span class="rs-model">Stella SW <span class="rs-code">20000PG</span></span>
+            </h3>
+            <p class="rs-discipline" data-i18n="selectorTunaDesc">Offshore Tuna Casting · 30 kgf XX-Tough Drag &amp; HeatSink Spool built for topwater poppers, yellowfin &amp; giant bluefin.</p>
+          </div>
+
+          <dl class="rs-specs">
+            <div><dt data-i18n="specWeight">Weight</dt><dd>905 g</dd></div>
+            <div><dt data-i18n="specGearRatio">Gear ratio</dt><dd>4.4 : 1</dd></div>
+            <div><dt data-i18n="specRetrieve">Rated retrieve</dt><dd>104 cm</dd></div>
+            <div><dt data-i18n="specMaxDrag">Rated max drag</dt><dd>30 kgf</dd></div>
+            <div><dt data-i18n="specBearings">Bearings</dt><dd>13 + 1</dd></div>
+            <div><dt data-i18n="selectorLineCap">PE capacity</dt><dd>PE 10 · 300 m</dd></div>
+          </dl>
+
+          <p class="rs-rod-line">
+            <span class="rs-rod-label" data-i18n="selectorPairedRod">Paired rod</span>
+            <span>Shimano Ocea Plugger S82XH</span>
+          </p>
+
+          <div class="rs-actions">
+            <button type="button" class="rs-btn rs-btn--primary" data-select-reel="stella-sw-20000" data-mode="explore" data-i18n="selectorInspect3D">Inspect 3D Reel</button>
+            <button type="button" class="rs-btn rs-btn--secondary" data-select-reel="stella-sw-20000" data-mode="demo" data-i18n="selectorStartTuna">Launch Tuna Casting</button>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
   <header class="title">
     <p class="eyebrow">
       <span class="eyebrow-dot" aria-hidden="true"></span>
-      <span data-i18n="eyebrowBrand">Daiwa &middot; Eging Reel</span>
-      <span class="eyebrow-pill" data-i18n="eyebrowTech">ATD Type-L</span>
+      <span id="hero-brand" data-i18n="eyebrowBrand">Daiwa &middot; Eging Reel</span>
+      <span class="eyebrow-pill" id="hero-tech" data-i18n="eyebrowTech">ATD Type-L</span>
     </p>
     <h1>
-      <span class="hero-word">Emeraldas</span> <span class="hero-accent">Air</span>
-      <small data-i18n="heroSubtitle">PC LT2500-H &middot; 2025 &middot; interactive 3D teardown</small>
+      <span class="hero-word" id="hero-word">Emeraldas</span> <span class="hero-accent" id="hero-accent">Air</span>
+      <small id="hero-subtitle" data-i18n="heroSubtitle">PC LT2500-H &middot; 2025 &middot; interactive 3D teardown</small>
     </h1>
     <ul class="specs" aria-label="Key specifications">
-      <li><b>175 g</b><span data-i18n="specWeight">Weight</span></li>
-      <li><b>5.7 : 1</b><span data-i18n="specGearRatio">Gear ratio</span></li>
-      <li><b>80 cm</b><span data-i18n="specRetrieve">Rated retrieve</span></li>
-      <li><b>10 kgf</b><span data-i18n="specMaxDrag">Rated max drag</span></li>
-      <li><b>12 + 1</b><span data-i18n="specBearings">Bearings</span></li>
+      <li><b id="spec-weight">175 g</b><span data-i18n="specWeight">Weight</span></li>
+      <li><b id="spec-ratio">5.7 : 1</b><span data-i18n="specGearRatio">Gear ratio</span></li>
+      <li><b id="spec-retrieve">80 cm</b><span data-i18n="specRetrieve">Rated retrieve</span></li>
+      <li><b id="spec-drag">10 kgf</b><span data-i18n="specMaxDrag">Rated max drag</span></li>
+      <li><b id="spec-bearings">12 + 1</b><span data-i18n="specBearings">Bearings</span></li>
     </ul>
   </header>
 
   <div class="topbar" role="toolbar" aria-label="Explorer and theme controls">
+    <button
+      type="button"
+      class="pill-btn pill-reels"
+      id="btn-reels"
+      title="Switch between Emeraldas Air and Stella SW 20000PG"
+    >
+      <svg class="reels-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="9" cy="12" r="5"/>
+        <circle cx="9" cy="12" r="1.5"/>
+        <path d="M16 7l3 3-3 3"/>
+        <path d="M19 10h-4"/>
+        <path d="M18 17l-3-3 3-3"/>
+      </svg>
+      <span data-i18n="btnReels">Reels</span>
+    </button>
+
     <button
       type="button"
       class="pill-btn pill-badges"
@@ -55,7 +175,7 @@
         <span class="pill-parts" id="parts-progress">0 / 53</span>
         <span class="mini-bar" aria-hidden="true"><i id="parts-bar" style="width: 0%"></i></span>
       </span>
-      <span class="badge-pill" id="badges-count" aria-label="Badges unlocked">0 / 6</span>
+      <span class="badge-pill" id="badges-count" aria-label="Badges unlocked">0 / 8</span>
     </button>
 
     <button
@@ -162,6 +282,13 @@
         <div class="badge-copy">
           <h4>Pump Master</h4>
           <p>Land a catch using at least two clean Lift → Drop &amp; Reel pumps.</p>
+        </div>
+      </article>
+      <article class="badge-card" data-badge="tuna-slayer">
+        <span class="badge-ico" aria-hidden="true">⚓</span>
+        <div class="badge-copy">
+          <h4>Offshore Tuna Slayer</h4>
+          <p>Cast a topwater popper and land a Yellowfin or Bluefin Tuna on the Stella SW 20000PG.</p>
         </div>
       </article>
     </div>
@@ -283,7 +410,7 @@
         <span id="pickup-readout"></span>
         <span id="drivetrain-readout"></span>
       </p>
-      <p class="note" data-i18n="disclaimerNote">Daiwa ratings appear above. The model groups parts for teaching and uses estimated dimensions and motion.</p>
+      <p class="note" id="disclaimer-note" data-i18n="disclaimerNote">Daiwa ratings appear above. The model groups parts for teaching and uses estimated dimensions and motion.</p>
     </div>
   </aside>
 </div>

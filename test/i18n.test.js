@@ -117,7 +117,7 @@ test('STRIP_STEPS_I18N, BADGES_I18N, GROUPS_I18N, FISH_I18N, and BRAID_I18N have
   }
 
   const badgeIds = BADGES.map((b) => b.id);
-  assert.equal(badgeIds.length, 7);
+  assert.equal(badgeIds.length, 8);
   for (const lang of SUPPORTED_LANGS) {
     assert.deepEqual(Object.keys(BADGES_I18N[lang]).sort(), [...badgeIds].sort());
     for (const id of badgeIds) {
@@ -134,7 +134,7 @@ test('STRIP_STEPS_I18N, BADGES_I18N, GROUPS_I18N, FISH_I18N, and BRAID_I18N have
     }
   }
 
-  const speciesIds = ['squid', 'bigsquid', 'bass'];
+  const speciesIds = ['squid', 'bigsquid', 'bass', 'yellowfin', 'bluefin'];
   for (const lang of SUPPORTED_LANGS) {
     assert.deepEqual(Object.keys(FISH_I18N[lang]).sort(), [...speciesIds].sort());
     for (const id of speciesIds) {
@@ -144,6 +144,8 @@ test('STRIP_STEPS_I18N, BADGES_I18N, GROUPS_I18N, FISH_I18N, and BRAID_I18N have
   assert.equal(FISH_I18N.fr.squid, 'Calamar');
   assert.equal(FISH_I18N.fr.bigsquid, 'Gros calamar');
   assert.equal(FISH_I18N.fr.bass, 'Bar');
+  assert.equal(FISH_I18N.fr.yellowfin, 'Thon albacore');
+  assert.equal(FISH_I18N.fr.bluefin, 'Thon rouge géant');
 
   assert.equal(BRAID_I18N.en.length, 5);
   assert.equal(BRAID_I18N.fr.length, 5);

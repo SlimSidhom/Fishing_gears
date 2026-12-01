@@ -48,6 +48,12 @@ export const BADGES = Object.freeze([
     title: 'Pump Master',
     desc: 'Land a catch using at least two clean Lift → Drop & Reel pumps.',
   }),
+  Object.freeze({
+    id: 'tuna-slayer',
+    icon: '🏆',
+    title: 'Bluefin Tamer',
+    desc: 'Cast a topwater popper and land a Yellowfin or Bluefin Tuna on the Stella SW 20000PG.',
+  }),
 ]);
 
 const BADGE_BY_ID = new Map(BADGES.map((badge) => [badge.id, badge]));
@@ -59,6 +65,10 @@ function clampPct(value) {
 
 function isSquidSpecies(species) {
   return species === 'squid' || species === 'bigsquid';
+}
+
+function isTunaSpecies(species) {
+  return species === 'yellowfin' || species === 'bluefin';
 }
 
 /**
@@ -132,19 +142,21 @@ export function computeTensionState({
     return { code: 'ready', pct: 0, label: 'Ready', level: 'calm' };
   }
 
-  // Sea Bass and general hard-fighting fish
+  // Sea Bass, Tuna, and general hard-fighting pelagic fish
+  const tuna = isTunaSpecies(species);
   if (slipping) {
     return {
       code: 'drag-screaming',
-      pct: clampPct(Math.max(62, Math.min(95, 68 + slip * 5))),
+      pct: clampPct(Math.max(62, Math.min(95, 68 + slip * (tuna ? 2.6 : 5)))),
       label: 'Drag screaming!',
       level: 'optimal',
     };
   }
-  if (pull > 6.5) {
+  const heavyThreshold = tuna ? 18.0 : 6.5;
+  if (pull > heavyThreshold) {
     return {
       code: 'heavy-load',
-      pct: clampPct(78 + (pull - 6.5) * 4),
+      pct: clampPct(78 + (pull - heavyThreshold) * (tuna ? 2.2 : 4)),
       label: 'Heavy load',
       level: 'hot',
     };
@@ -199,6 +211,8 @@ export function evaluateFightVerdict({
   const rawFishDist = fishDistM === undefined || fishDistM === null ? null : Number(fishDistM);
   const fishDist = rawFishDist !== null && Number.isFinite(rawFishDist) ? Math.max(0, rawFishDist) : null;
   const squid = isSquidSpecies(species);
+  const tuna = isTunaSpecies(species);
+  const speciesBadge = tuna ? 'tuna-slayer' : species === 'bass' ? 'trophy-bass' : 'squid-tamer';
   const params = { species, peak, setting, gross, net, fishDist };
 
   if (status === 'Line exhausted') {
@@ -224,7 +238,7 @@ export function evaluateFightVerdict({
             ? `Reeled the catch all the way to boatside (${fishDist.toFixed(1)} m), absorbing a ${peak.toFixed(1)} kgf surge with ${gross.toFixed(1)} m of ATD slip.`
             : `Reeled the catch all the way to boatside (${fishDist.toFixed(1)} m), holding solid against a ${peak.toFixed(1)} kgf surge.`),
       tone: 'win',
-      badgeId: species === 'bass' ? 'trophy-bass' : 'squid-tamer',
+      badgeId: speciesBadge,
       params,
     };
   }
@@ -247,9 +261,9 @@ export function evaluateFightVerdict({
       title: 'Clean catch!',
       detail: squid
         ? `ATD slipped ${gross.toFixed(1)} m to cushion a ${peak.toFixed(1)} kgf jet${retrievedNote} with tentacles intact.`
-        : `Smooth ATD slip (${gross.toFixed(1)} m) tamed a ${peak.toFixed(1)} kgf surge${retrievedNote}.`,
+        : `Smooth drag slip (${gross.toFixed(1)} m) tamed a ${peak.toFixed(1)} kgf surge${retrievedNote}.`,
       tone: 'win',
-      badgeId: species === 'bass' ? 'trophy-bass' : 'squid-tamer',
+      badgeId: speciesBadge,
       params,
     };
   }
@@ -257,11 +271,11 @@ export function evaluateFightVerdict({
   return {
     code: 'locked',
     title: 'Held solid',
-    detail: species === 'bass'
+    detail: !squid
       ? `Drag held a ${peak.toFixed(1)} kgf surge cleanly without giving line.`
       : `Held ${peak.toFixed(1)} kgf on a gentle run. Ease the drag slightly to watch the ATD washers cushion a harder jet.`,
     tone: 'win',
-    badgeId: species === 'bass' ? 'trophy-bass' : null,
+    badgeId: !squid ? speciesBadge : null,
     params,
   };
 }

@@ -8,7 +8,13 @@ const SPECIES_PEAK = {
   squid: 1.35,
   bigsquid: 2.75,
   bass: 5.2,
+  yellowfin: 16.0,
+  bluefin: 26.8,
 };
+
+function isFishSpecies(sp) {
+  return sp === 'bass' || sp === 'yellowfin' || sp === 'bluefin';
+}
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -1538,6 +1544,300 @@ function buildSeaBassRig() {
   };
 }
 
+/* ------------------------------------------- 3D Topwater Popper & Tuna Rig */
+
+function buildTopwaterPopper(scale = 1.0) {
+  const grp = new T.Group();
+  grp.scale.setScalar(scale);
+
+  // Cupped popper body (sardine-chartreuse holographic foil + bright red cupped splash mouth!)
+  const bodyGeo = new T.CylinderGeometry(0.42, 0.20, 2.25, 24);
+  bodyGeo.rotateZ(-Math.PI / 2);
+  const bodyMat = new T.MeshPhysicalMaterial({
+    color: 0x3ec6e8,
+    emissive: 0x0a3448,
+    emissiveIntensity: 0.25,
+    metalness: 0.82,
+    roughness: 0.16,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06,
+  });
+  const body = new T.Mesh(bodyGeo, bodyMat);
+  grp.add(body);
+
+  // Chartreuse flash stripe along upper back
+  const stripeGeo = new T.BoxGeometry(1.9, 0.14, 0.44);
+  const stripeMat = new T.MeshPhysicalMaterial({
+    color: 0xc8ff2e,
+    emissive: 0x5d8800,
+    emissiveIntensity: 0.35,
+    roughness: 0.22,
+    metalness: 0.4,
+  });
+  const stripe = new T.Mesh(stripeGeo, stripeMat);
+  stripe.position.set(0.05, 0.27, 0);
+  grp.add(stripe);
+
+  // Bright red cupped splash face at nose (+X)
+  const cupGeo = new T.CylinderGeometry(0.42, 0.34, 0.16, 24, 1, false);
+  cupGeo.rotateZ(-Math.PI / 2);
+  const cupMat = new T.MeshPhysicalMaterial({
+    color: 0xe62b2b,
+    emissive: 0x640a0a,
+    emissiveIntensity: 0.35,
+    roughness: 0.24,
+    clearcoat: 0.9,
+  });
+  const cup = new T.Mesh(cupGeo, cupMat);
+  cup.position.set(1.16, 0, 0);
+  grp.add(cup);
+
+  // Eyes
+  const eyeGeo = new T.SphereGeometry(0.11, 14, 10);
+  const eyeMat = new T.MeshPhysicalMaterial({ color: 0xffe46b, roughness: 0.1, clearcoat: 1.0 });
+  [-1, 1].forEach((s) => {
+    const e = new T.Mesh(eyeGeo, eyeMat);
+    e.position.set(0.65, 0.12, s * 0.34);
+    grp.add(e);
+  });
+
+  // Heavy-duty stainless belly & tail treble hook silhouettes
+  const hookMat = new T.MeshStandardMaterial({ color: 0xd6dce2, metalness: 0.95, roughness: 0.2 });
+  const ringGeo = new T.TorusGeometry(0.12, 0.028, 8, 16);
+  const noseRing = new T.Mesh(ringGeo, hookMat);
+  noseRing.position.set(1.30, 0, 0);
+  grp.add(noseRing);
+
+  const bellyHook = new T.Mesh(new T.TorusGeometry(0.18, 0.032, 8, 16, Math.PI * 1.4), hookMat);
+  bellyHook.position.set(0.05, -0.44, 0);
+  grp.add(bellyHook);
+
+  const attachMarker = new T.Object3D();
+  attachMarker.position.set(1.38, 0, 0);
+  grp.add(attachMarker);
+
+  return { group: grp, attachMarker };
+}
+
+function createTunaSkinTexture(isBluefin) {
+  const w = 512;
+  const h = 256;
+  const c = makeCanvas(w, h);
+  const g = c.getContext('2d');
+
+  // Deep metallic cobalt-indigo dorsal fading sharply to bright iridescent silver-pearl belly
+  const grad = g.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0.0, isBluefin ? '#08152c' : '#0b1e3f');
+  grad.addColorStop(0.26, isBluefin ? '#133163' : '#184480');
+  grad.addColorStop(0.42, isBluefin ? '#3a6ba4' : '#d6b74b'); // subtle gold lateral line on Yellowfin!
+  grad.addColorStop(0.54, '#c6d6e4');
+  grad.addColorStop(0.80, '#e8f1f8');
+  grad.addColorStop(1.0, '#ffffff');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, w, h);
+
+  // Subtle vertical pelagic silver-blue tiger bars along flanks
+  for (let i = 0; i < 18; i++) {
+    const x = 60 + i * 24;
+    g.fillStyle = 'rgba(210, 234, 255, 0.16)';
+    g.fillRect(x, h * 0.34, 6, h * 0.36);
+  }
+
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function buildTunaRig(isBluefin) {
+  const rig = new T.Group();
+  const girth = isBluefin ? 1.56 : 1.24;
+  const lenScale = isBluefin ? 1.52 : 1.28;
+
+  const skinTex = createTunaSkinTexture(isBluefin);
+  const bodyMat = new T.MeshPhysicalMaterial({
+    map: skinTex,
+    metalness: 0.52,
+    roughness: 0.18,
+    clearcoat: 0.92,
+    clearcoatRoughness: 0.08,
+    side: T.DoubleSide,
+  });
+  const finDarkMat = new T.MeshPhysicalMaterial({
+    color: isBluefin ? 0x162b4d : 0x1b3763,
+    metalness: 0.45,
+    roughness: 0.28,
+    clearcoat: 0.7,
+    side: T.DoubleSide,
+  });
+  const finGoldMat = new T.MeshPhysicalMaterial({
+    color: isBluefin ? 0xd9a82b : 0xffd22e,
+    emissive: isBluefin ? 0x3a2500 : 0x5c3e00,
+    emissiveIntensity: 0.28,
+    metalness: 0.32,
+    roughness: 0.26,
+    clearcoat: 0.72,
+    side: T.DoubleSide,
+  });
+
+  // 1. Torpedo fusiform pelagic body (head toward +X, tail toward -X, matching Sea Bass convention!)
+  const bodySegs = 28;
+  const radSegs = 22;
+  const bodyGeo = new T.SphereGeometry(1, bodySegs, radSegs);
+  const pos = bodyGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i); // -1..+1
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    // Streamlined tuna teardrop profile: bulky muscular chest at x ~ +0.25, razor-thin caudal peduncle at x = -1
+    const taper = x < 0
+      ? Math.pow(1 - Math.abs(x), 0.72)
+      : Math.pow(1 - x * 0.96, 0.55);
+    const rx = x * 4.55 * lenScale;
+    const ry = y * 1.48 * girth * Math.max(0.11, taper);
+    const rz = z * 0.96 * girth * Math.max(0.08, taper);
+    pos.setXYZ(i, rx, ry, rz);
+  }
+  bodyGeo.computeVertexNormals();
+  const bodyMesh = new T.Mesh(bodyGeo, bodyMat);
+  rig.add(bodyMesh);
+
+  // 2. Sculpted head & eyes + hooked Topwater Popper
+  const headPivot = new T.Group();
+  rig.add(headPivot);
+
+  const eyeGeo = new T.SphereGeometry(0.24 * girth, 14, 12);
+  const irisMat = new T.MeshPhysicalMaterial({ color: 0xe8c85a, metalness: 0.5, roughness: 0.12, clearcoat: 1.0 });
+  const pupilMat = new T.MeshBasicMaterial({ color: 0x05070a });
+  [-1, 1].forEach((side) => {
+    const eye = new T.Mesh(eyeGeo, irisMat);
+    eye.position.set(3.25 * lenScale, 0.28 * girth, side * 0.62 * girth);
+    headPivot.add(eye);
+    const pupil = new T.Mesh(new T.SphereGeometry(0.13 * girth, 10, 8), pupilMat);
+    pupil.position.set(3.34 * lenScale, 0.29 * girth, side * 0.77 * girth);
+    headPivot.add(pupil);
+  });
+
+  // Swept dorsal fin & bright golden-yellow second dorsal + anal scythe fins (iconic Yellowfin/Bluefin!)
+  const d1Shape = new T.Shape();
+  d1Shape.moveTo(0, 0);
+  d1Shape.quadraticCurveTo(0.4, 1.35 * girth, -0.35, 1.55 * girth);
+  d1Shape.lineTo(-1.85 * lenScale, 0.15);
+  d1Shape.closePath();
+  const d1 = new T.Mesh(new T.ExtrudeGeometry(d1Shape, { depth: 0.08, bevelEnabled: false }), finDarkMat);
+  d1.position.set(1.25 * lenScale, 1.15 * girth, -0.04);
+  rig.add(d1);
+
+  const sickleLen = isBluefin ? 1.55 : 2.25;
+  const d2Shape = new T.Shape();
+  d2Shape.moveTo(0, 0);
+  d2Shape.quadraticCurveTo(-0.35, sickleLen * girth, -1.35, sickleLen * 1.18 * girth);
+  d2Shape.quadraticCurveTo(-0.95, 0.45 * girth, -1.05, 0);
+  d2Shape.closePath();
+  const d2 = new T.Mesh(new T.ExtrudeGeometry(d2Shape, { depth: 0.08, bevelEnabled: false }), finGoldMat);
+  d2.position.set(-0.95 * lenScale, 0.88 * girth, -0.04);
+  rig.add(d2);
+
+  const analFin = new T.Mesh(new T.ExtrudeGeometry(d2Shape, { depth: 0.08, bevelEnabled: false }), finGoldMat);
+  analFin.scale.set(0.95, -0.95, 1);
+  analFin.position.set(-1.05 * lenScale, -0.84 * girth, -0.04);
+  rig.add(analFin);
+
+  // Golden-yellow pelagic dorsal & ventral finlets along the tail peduncle
+  const finletGeo = new T.ConeGeometry(0.16 * girth, 0.36 * girth, 6);
+  for (let i = 0; i < 7; i++) {
+    const fx = (-2.15 - i * 0.30) * lenScale;
+    const fy = (0.76 - i * 0.075) * girth;
+    const topF = new T.Mesh(finletGeo, finGoldMat);
+    topF.position.set(fx, fy, 0);
+    topF.rotation.z = 0.55;
+    rig.add(topF);
+    const botF = new T.Mesh(finletGeo, finGoldMat);
+    botF.position.set(fx, -fy, 0);
+    botF.rotation.z = Math.PI - 0.55;
+    rig.add(botF);
+  }
+
+  // Sweeping sickle pectoral fins (longer on Yellowfin!)
+  const pecLen = isBluefin ? 2.35 : 3.15;
+  const pecShape = new T.Shape();
+  pecShape.moveTo(0, 0);
+  pecShape.quadraticCurveTo(-pecLen * 0.55, -0.25, -pecLen * lenScale, -0.92 * girth);
+  pecShape.quadraticCurveTo(-pecLen * 0.42, -0.78 * girth, -0.2, -0.32 * girth);
+  pecShape.closePath();
+  const pecGeo = new T.ExtrudeGeometry(pecShape, { depth: 0.07, bevelEnabled: false });
+  const pecLeft = new T.Mesh(pecGeo, finDarkMat);
+  pecLeft.position.set(1.55 * lenScale, -0.24 * girth, 0.82 * girth);
+  pecLeft.rotation.y = 0.52;
+  rig.add(pecLeft);
+
+  const pecRight = new T.Mesh(pecGeo, finDarkMat);
+  pecRight.position.set(1.55 * lenScale, -0.24 * girth, -0.82 * girth);
+  pecRight.rotation.y = -0.52;
+  rig.add(pecRight);
+
+  // 3. Articulated high-aspect crescent forked caudal tail
+  const tailPivot = new T.Group();
+  tailPivot.position.set(-4.15 * lenScale, 0, 0);
+  rig.add(tailPivot);
+
+  const tailShape = new T.Shape();
+  tailShape.moveTo(0.2, 0.22 * girth);
+  tailShape.quadraticCurveTo(-0.55, 1.55 * girth, -1.65 * lenScale, 2.35 * girth);
+  tailShape.quadraticCurveTo(-0.92, 0.72 * girth, -0.78, 0);
+  tailShape.quadraticCurveTo(-0.92, -0.72 * girth, -1.65 * lenScale, -2.35 * girth);
+  tailShape.quadraticCurveTo(-0.55, -1.55 * girth, 0.2, -0.22 * girth);
+  tailShape.closePath();
+  const tailMesh = new T.Mesh(new T.ExtrudeGeometry(tailShape, { depth: 0.09, bevelEnabled: false }), finDarkMat);
+  tailMesh.position.z = -0.045;
+  tailPivot.add(tailMesh);
+
+  // 4. Hooked Topwater Popper at the tuna's jaw!
+  const lurePivot = new T.Group();
+  lurePivot.position.set(4.55 * lenScale, -0.08, 0);
+  headPivot.add(lurePivot);
+  const popper = buildTopwaterPopper(isBluefin ? 1.12 : 1.0);
+  popper.group.position.set(1.15, 0, 0);
+  lurePivot.add(popper.group);
+
+  const gillBubbleMarker = new T.Object3D();
+  gillBubbleMarker.position.set(2.3 * lenScale, 0.1, 0);
+  rig.add(gillBubbleMarker);
+
+  const flankGuideMarker = new T.Object3D();
+  flankGuideMarker.position.set(4.8 * lenScale, 0.2, 2.4 * girth);
+  rig.add(flankGuideMarker);
+
+  function updateTuna(animTime, smoothPull, smoothSlip, yaw = Math.PI, flankSide = 1) {
+    const tailFreq = 11.5 + smoothPull * 14.5 + smoothSlip * 6.0;
+    const tailAmp = 0.22 + smoothPull * 0.24 + smoothSlip * 0.10;
+    tailPivot.rotation.y = Math.sin(animTime * tailFreq) * tailAmp;
+    headPivot.rotation.y = -Math.sin(animTime * tailFreq) * 0.045;
+
+    const pecWave = Math.sin(animTime * 4.5) * 0.08;
+    pecLeft.rotation.y = 0.50 + smoothPull * 0.22 + pecWave;
+    pecRight.rotation.y = -0.50 - smoothPull * 0.22 - pecWave;
+
+    const side = flankSide >= 0 ? 1 : -1;
+    const desiredLureYaw = wrapAngle(Math.PI - yaw);
+    lurePivot.rotation.y = clamp(desiredLureYaw, -1.15, 1.15);
+
+    const estAttachX = 4.55 * lenScale + 2.3 * Math.cos(lurePivot.rotation.y);
+    const estAttachZ = -2.3 * Math.sin(lurePivot.rotation.y);
+    const flankX = estAttachX - Math.cos(yaw) * 3.4;
+    const flankZ = side * Math.max(2.1 * girth, Math.abs(estAttachZ - Math.sin(yaw) * 3.4));
+    flankGuideMarker.position.set(flankX, 0.2, flankZ);
+  }
+
+  return {
+    group: rig,
+    attachMarker: popper.attachMarker,
+    siphonMarker: gillBubbleMarker,
+    flankGuideMarker,
+    update: updateTuna,
+  };
+}
+
 /* ----------------------------------------------------- main factory export */
 
 export function createMarineLife(root) {
@@ -1553,7 +1853,7 @@ export function createMarineLife(root) {
   /* --- Stylized underwater environment (fixed in world space for true distance perception) --- */
   // Seamless water surface corridor at y = -13.5 spanning x ∈ [-160, 2600] (no hard left polygon edge!)
   const waterTex = createWaterSurfaceTexture();
-  const waterGeo = new T.PlaneGeometry(2760, 140, 136, 14);
+  const waterGeo = new T.PlaneGeometry(4400, 170, 148, 14);
   waterGeo.rotateX(-Math.PI / 2);
   const waterBasePos = new Float32Array(waterGeo.attributes.position.array);
   const waterMat = new T.MeshPhysicalMaterial({
@@ -1571,7 +1871,7 @@ export function createMarineLife(root) {
     depthWrite: false,
   });
   const waterSurface = new T.Mesh(waterGeo, waterMat);
-  waterSurface.position.set(1220.0, WATER_Y, 0.0);
+  waterSurface.position.set(2050.0, WATER_Y, 0.0);
   stageGroup.add(waterSurface);
 
   // World-fixed seabed caustic pools spaced along the entire fight corridor (never glued to the fish!)
@@ -1586,7 +1886,7 @@ export function createMarineLife(root) {
     side: T.DoubleSide,
   });
   const causticPools = [];
-  for (let cx = 120; cx <= 2400; cx += 150) {
+  for (let cx = 120; cx <= 3900; cx += 180) {
     const disc = new T.Mesh(causticGeo, causticMat);
     disc.position.set(cx, -32.0, ((cx / 150) % 2 === 0 ? -4.0 : 4.0));
     stageGroup.add(disc);
@@ -1640,7 +1940,7 @@ export function createMarineLife(root) {
     depthWrite: false,
   });
   const markerPlaneGeo = new T.PlaneGeometry(13.5, 5.9);
-  const markerMetres = [5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100];
+  const markerMetres = [5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150];
   const distanceBuoys = markerMetres.map((m) => {
     const mx = fightDistanceToX(m);
     const grp = new T.Group();
@@ -1687,12 +1987,36 @@ export function createMarineLife(root) {
     squid: buildSquidRig(false),
     bigsquid: buildSquidRig(true),
     bass: buildSeaBassRig(),
+    yellowfin: buildTunaRig(false),
+    bluefin: buildTunaRig(true),
   };
 
   Object.keys(rigs).forEach((k) => {
     rigs[k].group.visible = k === 'squid';
     creaturePivot.add(rigs[k].group);
   });
+
+  // Ballistic Topwater Popper & Surface Blowup Splash Ring (for Tuna Casting phase!)
+  const castPopper = buildTopwaterPopper(2.0);
+  castPopper.group.visible = false;
+  stageGroup.add(castPopper.group);
+
+  const splashRingMat = new T.MeshBasicMaterial({
+    color: 0xe6fbff,
+    transparent: true,
+    opacity: 0,
+    side: T.DoubleSide,
+    depthWrite: false,
+  });
+  const splashRing = new T.Mesh(new T.RingGeometry(1.4, 3.6, 40), splashRingMat);
+  splashRing.rotation.x = -Math.PI / 2;
+  splashRing.position.set(fightDistanceToX(55), WATER_Y + 0.18, 0);
+  splashRing.visible = false;
+  stageGroup.add(splashRing);
+
+  let isCastingPopper = false;
+  const castPopperPos = new T.Vector3();
+  const castWaypoints = [castPopperPos];
 
   /* --- Instanced rising bubbles (44 spheres) ----------------------------- */
   const BUBBLE_COUNT = 44;
@@ -1971,9 +2295,84 @@ export function createMarineLife(root) {
     const flashBlend = snap ? 1.0 : 1 - Math.exp(-dt * (targetFlash > flashLevel ? 11.0 : 3.2));
     flashLevel = lerp(flashLevel, targetFlash, flashBlend);
 
-    // --- 1. Sea Bass dynamic steering state machine (head whips AWAY on medium/high pulls)
+    const isFish = isFishSpecies(currentSpecies);
+    const isTuna = currentSpecies === 'yellowfin' || currentSpecies === 'bluefin';
+    const castingPopper = !!p.castingPopper;
+    const castProgress = clamp(Number.isFinite(p.castProgress) ? p.castProgress : 0, 0, 1);
+    const castDistM = Number.isFinite(p.castDistM) ? Math.max(10, p.castDistM) : dist;
+    isCastingPopper = castingPopper;
+
+    // --- 0. Ballistic Topwater Popper Casting & Surface Blowup Strike (Tuna Casting mode)
+    if (castingPopper && p.rodTipPos) {
+      const startX = p.rodTipPos.x;
+      const startY = p.rodTipPos.y;
+      const startZ = p.rodTipPos.z || 0;
+      const landX = fightDistanceToX(castDistM);
+      const flightEnd = 0.54;
+      const chugEnd = 0.82;
+      castPopper.group.visible = true;
+      if (castProgress < flightEnd) {
+        const u = castProgress / flightEnd;
+        const px = lerp(startX, landX, u);
+        const arcH = Math.min(95, Math.max(42, (landX - startX) * 0.14));
+        const py = lerp(startY, WATER_Y + 0.35, u) + Math.sin(Math.PI * u) * arcH;
+        castPopper.group.position.set(px, py, startZ * (1 - u));
+        castPopper.group.rotation.set(0, 0, Math.atan2(arcH * Math.PI * Math.cos(Math.PI * u), Math.max(1, landX - startX)));
+        castPopperPos.copy(castPopper.group.position);
+        splashRing.visible = false;
+        // Keep tuna deep & stalking beneath the landing zone during flight
+        creaturePivot.visible = false;
+      } else if (castProgress < chugEnd) {
+        const u = (castProgress - flightEnd) / (chugEnd - flightEnd);
+        const chugX = landX - u * 42.0 + Math.sin(u * Math.PI * 6) * 2.2;
+        const popY = WATER_Y + 0.35 + Math.max(0, Math.sin(u * Math.PI * 6)) * 1.4;
+        castPopper.group.position.set(chugX, popY, Math.sin(u * Math.PI * 3) * 1.8);
+        castPopper.group.rotation.set(0, Math.PI, 0.22);
+        castPopperPos.copy(castPopper.group.position);
+        // Expanding whitewater splash ring on entry & chugs
+        const ringU = (u * 2.4) % 1;
+        splashRing.visible = true;
+        splashRing.position.set(chugX, WATER_Y + 0.22, castPopper.group.position.z);
+        splashRing.scale.setScalar(1.0 + ringU * 5.8);
+        splashRingMat.opacity = (1 - ringU) * 0.72;
+        creaturePivot.visible = true;
+        smoothX = chugX + 18 * (1 - u);
+        smoothY = lerp(-34, -22, u);
+        smoothZ = castPopper.group.position.z;
+        creaturePivot.position.set(smoothX, smoothY, smoothZ);
+        creaturePivot.rotation.set(0, Math.PI, 0.38);
+        rigs[currentSpecies].update(animTime, 0.45, 0, Math.PI, 1);
+      } else {
+        // Giant Tuna erupts upward onto the topwater popper with a huge surface boil!
+        const u = (castProgress - chugEnd) / (1 - chugEnd);
+        const boilX = landX - 42.0;
+        castPopper.group.visible = u < 0.55;
+        castPopper.group.position.set(boilX, WATER_Y + 0.4 + u * 2.4, 0);
+        castPopperPos.copy(castPopper.group.position);
+        splashRing.visible = true;
+        splashRing.position.set(boilX, WATER_Y + 0.25, 0);
+        splashRing.scale.setScalar(1.8 + u * 11.5);
+        splashRingMat.opacity = (1 - u * 0.65) * 0.92;
+        creaturePivot.visible = true;
+        smoothX = boilX;
+        smoothY = lerp(-22, WATER_Y - 2.0, Math.sin(u * Math.PI * 0.75));
+        smoothZ = 0;
+        creaturePivot.position.set(smoothX, smoothY, smoothZ);
+        creaturePivot.rotation.set(0, 0.25, -0.35 + u * 0.65);
+        rigs[currentSpecies].update(animTime, 0.95, 0.6, 0.25, 1);
+      }
+      aquaTopLight.position.x = castPopperPos.x;
+      aquaBounceLight.position.x = castPopperPos.x;
+      return;
+    } else {
+      castPopper.group.visible = false;
+      splashRing.visible = false;
+      creaturePivot.visible = true;
+    }
+
+    // --- 1. Pelagic Fish dynamic steering state machine (head whips AWAY on medium/high pulls)
     let bassYawVel = 0.0;
-    if (currentSpecies === 'bass') {
+    if (isFish) {
       const isBassPulling = smoothPull >= 0.25;
       if (isBassPulling) {
         bassSteerTimer += dt;
@@ -2039,19 +2438,19 @@ export function createMarineLife(root) {
     let targetY;
     let targetZ;
 
-    if (currentSpecies === 'bass') {
-      const runFreq = 1.45 + smoothPull * 1.9;
-      // Lateral dart follows where the bass's nose is steering (-sin(bassYaw) in Z)
-      const steerDriftZ = -Math.sin(bassYaw) * (1.2 + smoothPull * 4.8 + smoothSlip * 2.2);
-      const weaveZ = Math.sin(elapsed * runFreq) * (0.65 + activeEnergy * 1.55);
-      targetZ = clamp(steerDriftZ + weaveZ, -12.0, 12.0);
+    if (isFish) {
+      const runFreq = (isTuna ? 1.65 : 1.45) + smoothPull * 1.9;
+      // Lateral dart follows where the fish's nose is steering (-sin(bassYaw) in Z)
+      const steerDriftZ = -Math.sin(bassYaw) * ((isTuna ? 2.2 : 1.2) + smoothPull * (isTuna ? 7.5 : 4.8) + smoothSlip * 2.6);
+      const weaveZ = Math.sin(elapsed * runFreq) * (0.65 + activeEnergy * (isTuna ? 2.4 : 1.55));
+      targetZ = clamp(steerDriftZ + weaveZ, isTuna ? -18.0 : -12.0, isTuna ? 18.0 : 12.0);
       targetY =
-        -20.4 +
+        (isTuna ? -21.8 : -20.4) +
         surfaceLiftY +
         Math.sin(elapsed * (runFreq * 0.72) + 0.9) * (0.45 + activeEnergy * 1.15) -
-        smoothPull * 3.0 -
+        smoothPull * (isTuna ? 4.4 : 3.0) -
         smoothSlip * 1.2;
-      targetY = clamp(targetY, -26.0, -17.0);
+      targetY = clamp(targetY, isTuna ? -29.0 : -26.0, -17.0);
     } else {
       // Squid & Big Squid jet-propulsion pulses diving deeper during heavy bursts
       const jetFreq = currentSpecies === 'bigsquid' ? 1.30 : 1.70;
@@ -2069,9 +2468,9 @@ export function createMarineLife(root) {
     const posBlend = snap ? 1.0 : 1 - Math.exp(-dt * 5.2);
     if (escaped) {
       // Dramatic 3D escape bolt: creature rockets rightward & dives deeper into the open ocean!
-      const speedA = currentSpecies === 'bass' ? 46.0 : 38.0;
-      const speedB = currentSpecies === 'bass' ? 42.0 : 32.0;
-      const diveA = currentSpecies === 'bass' ? 3.8 : 4.4;
+      const speedA = isTuna ? 62.0 : isFish ? 46.0 : 38.0;
+      const speedB = isTuna ? 52.0 : isFish ? 42.0 : 32.0;
+      const diveA = isTuna ? 5.2 : isFish ? 3.8 : 4.4;
       smoothX = escapeStartX + speedA * escapeElapsed + speedB * escapeElapsed * escapeElapsed;
       smoothY = escapeStartY - diveA * escapeElapsed - 1.3 * escapeElapsed * escapeElapsed;
       smoothZ = escapeStartZ + steerSign * Math.min(11.0, escapeElapsed * 6.5);
@@ -2087,7 +2486,7 @@ export function createMarineLife(root) {
     creaturePivot.position.set(smoothX, smoothY, smoothZ);
 
     // Creature attitude (yaw / pitch / roll using YZX order for clean full-360 yaw + body pitch/roll)
-    if (currentSpecies === 'bass') {
+    if (isFish) {
       const headShake = Math.sin(elapsed * (11.0 + smoothPull * 16.0)) * (0.035 + smoothPull * 0.11);
       creaturePivot.rotation.y = bassYaw + headShake;
       creaturePivot.rotation.z = escaped
@@ -2105,7 +2504,7 @@ export function createMarineLife(root) {
 
     // --- 3. Update active creature articulation
     const activeRig = rigs[currentSpecies];
-    if (currentSpecies === 'bass') {
+    if (isFish) {
       activeRig.update(animTime, smoothPull, smoothSlip, bassYaw, bassFlankSide);
     } else {
       activeRig.update(animTime, smoothPull, smoothSlip, flashLevel);
@@ -2187,7 +2586,7 @@ export function createMarineLife(root) {
 
     // --- 6. Squid ink-puff bursts on high-pull drag slip & dramatic escape ink cloud (capped below WATER_Y = -13.5)
     inkCooldown = Math.max(0, inkCooldown - dt);
-    if (currentSpecies !== 'bass' && (slipSpeedMs > 0.35 || (escaped && escapeElapsed < 0.85)) && inkCooldown <= 0) {
+    if (!isFish && (slipSpeedMs > 0.35 || (escaped && escapeElapsed < 0.85)) && inkCooldown <= 0) {
       const isBig = currentSpecies === 'bigsquid';
       spawnInkBurst(tmpEmitPos, isBig || escaped);
       inkCooldown = escaped ? 0.14 : (isBig ? 0.19 : 0.27);
@@ -2244,13 +2643,15 @@ export function createMarineLife(root) {
 
   function getAttachPoint(outVec3) {
     const out = outVec3 || new T.Vector3();
+    if (isCastingPopper) return out.copy(castPopperPos);
     return localToStage(rigs[currentSpecies].attachMarker, out);
   }
 
   function getLineWaypoints() {
+    if (isCastingPopper) return castWaypoints;
     const rig = rigs[currentSpecies];
     localToStage(rig.attachMarker, tmpAttachPos);
-    if (currentSpecies === 'bass' && Math.cos(bassYaw) > -0.15) {
+    if (isFishSpecies(currentSpecies) && Math.cos(bassYaw) > -0.15) {
       localToStage(rig.flankGuideMarker, tmpFlankPos);
       return waypoints2;
     }
@@ -2259,26 +2660,28 @@ export function createMarineLife(root) {
 
   function getCreaturePosition(outVec3) {
     const out = outVec3 || new T.Vector3();
+    if (isCastingPopper) return out.copy(castPopperPos);
     return out.copy(creaturePivot.position);
   }
 
   function getCameraFraming(mode, rodTipPos) {
     // Convert creature local coordinates to world space (root.scale.z = -1)
-    const cx = smoothX;
-    const cy = smoothY;
+    const cx = isCastingPopper ? Math.max(smoothX, castPopperPos.x) : smoothX;
+    const cy = isCastingPopper ? WATER_Y - 4.0 : smoothY;
     const worldCz = -smoothZ;
 
     if (mode === 'fish') {
-      // Close-up on the active Squid / Big Squid / Sea Bass & lure
+      // Close-up on the active Squid / Big Squid / Sea Bass / Tuna & lure
       localToStage(rigs[currentSpecies].attachMarker, tmpAttachPos);
       const focusX =
-        currentSpecies === 'bass'
+        isFishSpecies(currentSpecies)
           ? lerp(tmpAttachPos.x, cx, 0.65)
           : lerp(tmpAttachPos.x, cx + (currentSpecies === 'bigsquid' ? 2.4 : 1.6), 0.58);
       const focusY = lerp(tmpAttachPos.y, cy, 0.65);
       const focusWorldZ = -lerp(tmpAttachPos.z, smoothZ, 0.65);
-      const span = currentSpecies === 'bigsquid' ? 12.8 : currentSpecies === 'bass' ? 10.6 : 9.0;
-      const r = currentSpecies === 'bigsquid' ? 36 : currentSpecies === 'bass' ? 31 : 26;
+      const isTuna = currentSpecies === 'yellowfin' || currentSpecies === 'bluefin';
+      const span = isTuna ? (currentSpecies === 'bluefin' ? 21.0 : 17.5) : currentSpecies === 'bigsquid' ? 12.8 : currentSpecies === 'bass' ? 10.6 : 9.0;
+      const r = isTuna ? (currentSpecies === 'bluefin' ? 58 : 48) : currentSpecies === 'bigsquid' ? 36 : currentSpecies === 'bass' ? 31 : 26;
       return {
         target: [focusX, focusY, focusWorldZ],
         span,

@@ -53,6 +53,31 @@ const TEMPLATE_FACTORIES = {
   brass: () => metal(0xc4a35a, 0.28, { metalness: 0.96 }, 'brass'),
   bronze: () => metal(0xac7c40, 0.34, { metalness: 0.92 }, 'bronze'),
   felt: () => matte(0x565a5f, 1.0, null, 'felt'),
+  // 2026 Shimano Stella SW 20000PG (SW-D) studio finishes
+  stellaNavy: () => metal(0x13223b, 0.24, {
+    metalness: 0.86,
+    clearcoat: 0.68,
+    clearcoatRoughness: 0.18,
+    bumpMap: makeMetalFlakeBump(),
+    bumpScale: 0.011,
+  }, 'stellaNavy'),
+  stellaGold: () => metal(0xdcb760, 0.18, {
+    metalness: 0.96,
+    clearcoat: 0.36,
+    clearcoatRoughness: 0.12,
+    bumpMap: makeBrushedMetalTex(),
+    bumpScale: 0.004,
+  }, 'stellaGold'),
+  stellaDeepGold: () => metal(0xb58a34, 0.28, {
+    metalness: 0.92,
+    clearcoat: 0.24,
+  }, 'stellaDeepGold'),
+  stellaCarbon: () => matte(0x212429, 0.72, { metalness: 0.22 }, 'stellaCarbon'),
+  stellaHeatSink: () => metal(0xcdd4dc, 0.22, {
+    metalness: 0.94,
+    bumpMap: makeBrushedMetalTex(),
+    bumpScale: 0.005,
+  }, 'stellaHeatSink'),
 };
 
 const TEMPLATES = {};

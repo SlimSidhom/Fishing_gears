@@ -50,14 +50,27 @@ import {
   getInitialLang,
 } from './ui/i18n.js';
 import {
-  DRAG_SHIFT,
-  FISH,
-  GROUPS,
-  REEL_SPEC,
-  STRIP_STEPS,
+  DEFAULT_REEL_ID,
+  getReelMeta,
+  isValidReelId,
+} from './reels/catalog.js';
+import {
+  DRAG_SHIFT as EMERALDAS_DRAG_SHIFT,
+  FISH as EMERALDAS_FISH,
+  GROUPS as EMERALDAS_GROUPS,
+  REEL_SPEC as EMERALDAS_SPEC,
+  STRIP_STEPS as EMERALDAS_STRIP_STEPS,
   buildEmeraldasAir,
   fishPull,
 } from './reels/emeraldas-air.js';
+import {
+  STELLA_DRAG_SHIFT,
+  STELLA_FISH,
+  STELLA_GROUPS,
+  STELLA_SPEC,
+  STELLA_STRIP_STEPS,
+  buildStellaSW20000,
+} from './reels/stella-sw-20000.js';
 import { createEmeraldasRod } from './reels/emeraldas-rod.js';
 import {
   ROD_PITCH_DEFAULT_DEG,
@@ -91,6 +104,21 @@ const stepButton = document.getElementById('btn-step');
 const pickupReadout = document.getElementById('pickup-readout');
 const drivetrainReadout = document.getElementById('drivetrain-readout');
 const langBtn = document.getElementById('btn-lang');
+const reelsBtn = document.getElementById('btn-reels');
+const reelSelectorEl = document.getElementById('reel-selector');
+const rsCloseBtn = document.getElementById('rs-close');
+const rsLangBtn = document.getElementById('rs-lang-btn');
+const heroBrandEl = document.getElementById('hero-brand');
+const heroTechEl = document.getElementById('hero-tech');
+const heroWordEl = document.getElementById('hero-word');
+const heroAccentEl = document.getElementById('hero-accent');
+const heroSubtitleEl = document.getElementById('hero-subtitle');
+const specWeightEl = document.getElementById('spec-weight');
+const specRatioEl = document.getElementById('spec-ratio');
+const specRetrieveEl = document.getElementById('spec-retrieve');
+const specDragEl = document.getElementById('spec-drag');
+const specBearingsEl = document.getElementById('spec-bearings');
+const disclaimerNoteEl = document.getElementById('disclaimer-note');
 const themeBtn = document.getElementById('btn-theme');
 const themeLabel = document.getElementById('theme-label');
 const badgesBtn = document.getElementById('btn-badges');
@@ -162,6 +190,21 @@ function initViewer(ctx) {
     setTheme: setSceneTheme,
   } = ctx;
 
+  const urlParams = new URLSearchParams(window.location.search);
+  const requestedReel = urlParams.get('reel');
+  const hasExplicitReel = isValidReelId(requestedReel);
+  const activeReelId = hasExplicitReel ? requestedReel : DEFAULT_REEL_ID;
+  const autoStartDemo = urlParams.get('demo') === '1';
+  const reelMeta = getReelMeta(activeReelId);
+  const isStella = activeReelId === 'stella-sw-20000';
+  document.documentElement.dataset.reel = activeReelId;
+
+  const REEL_SPEC = isStella ? STELLA_SPEC : EMERALDAS_SPEC;
+  const GROUPS = isStella ? STELLA_GROUPS : EMERALDAS_GROUPS;
+  const STRIP_STEPS = isStella ? STELLA_STRIP_STEPS : EMERALDAS_STRIP_STEPS;
+  const DRAG_SHIFT = isStella ? STELLA_DRAG_SHIFT : EMERALDAS_DRAG_SHIFT;
+  const FISH = isStella ? STELLA_FISH : EMERALDAS_FISH;
+
   const {
     gearRatio: GEAR_RATIO,
     oscRatio: OSC_RATIO,
@@ -188,7 +231,17 @@ function initViewer(ctx) {
     braidNames: BRAID_NAMES,
   } = REEL_SPEC;
 
-  const reel = buildEmeraldasAir(scene);
+  const PACK_X = REEL_SPEC.packX ?? 4.55;
+  const PACK_LEN = REEL_SPEC.packLen ?? 1.4;
+  const LIP_X = REEL_SPEC.lipX ?? 5.49;
+  const LIP_RADIUS = REEL_SPEC.lipRadius ?? 2.36;
+  const WRAP_TIP_X = REEL_SPEC.wrapTipX ?? 5.05;
+  const ROD_ORIGIN_X = REEL_SPEC.rodOriginX ?? 8.0;
+  const ROD_ORIGIN_Y = REEL_SPEC.rodOriginY ?? ROD_PITCH_PIVOT_Y;
+  const PITCH_PIVOT_X = ROD_PITCH_PIVOT_X;
+  const PITCH_PIVOT_Y = ROD_ORIGIN_Y;
+
+  const reel = isStella ? buildStellaSW20000(scene) : buildEmeraldasAir(scene);
   const {
     root,
     ghostGroup,
@@ -294,9 +347,9 @@ function initViewer(ctx) {
     t.wrapS = t.wrapT = T.RepeatWrapping;
     t.repeat.set(36, 3);
     t.anisotropy = 4;
-    const pg = new T.CylinderGeometry(1, 1, 1.4, 128, 1, true);
+    const pg = new T.CylinderGeometry(1, 1, PACK_LEN, 128, 1, true);
     pg.rotateZ(-Math.PI / 2);
-    pg.translate(4.55, 0, 0);
+    pg.translate(PACK_X, 0, 0);
     const m = new T.Mesh(pg, new T.MeshStandardMaterial({ map: t, color: 0x666e73, roughness: 0.75, side: T.DoubleSide }));
     m.receiveShadow = true;
     m.castShadow = true;
@@ -445,7 +498,12 @@ function initViewer(ctx) {
   worldMirror.scale.z = -1;
   scene.add(worldMirror);
   const marine = createMarineLife(worldMirror);
-  const rod = createEmeraldasRod(root);
+  const rod = createEmeraldasRod(root, {
+    style: reelMeta.rodStyle,
+    originX: ROD_ORIGIN_X,
+    originY: ROD_ORIGIN_Y,
+    loadScaleKgf: isStella ? 13.5 : 2.85,
+  });
   const rodTipTmp = new T.Vector3();
   const rodTipWorldTmp = new T.Vector3();
   const fishPosTmp = new T.Vector3();
@@ -471,8 +529,8 @@ function initViewer(ctx) {
   function applyRootPitch(deg) {
     const clamped = Math.max(ROD_PITCH_MIN_DEG, Math.min(ROD_PITCH_MAX_DEG, Number.isFinite(deg) ? deg : 0));
     const rad = clamped * (Math.PI / 180);
-    const px = ROD_PITCH_PIVOT_X;
-    const py = ROD_PITCH_PIVOT_Y;
+    const px = PITCH_PIVOT_X;
+    const py = PITCH_PIVOT_Y;
     const c = Math.cos(rad);
     const s = Math.sin(rad);
     root.rotation.z = rad;
@@ -485,11 +543,11 @@ function initViewer(ctx) {
     if (rad === 0) return out.copy(src);
     const c = Math.cos(rad);
     const s = Math.sin(rad);
-    const dx = src.x - ROD_PITCH_PIVOT_X;
-    const dy = src.y - ROD_PITCH_PIVOT_Y;
+    const dx = src.x - PITCH_PIVOT_X;
+    const dy = src.y - PITCH_PIVOT_Y;
     return out.set(
-      ROD_PITCH_PIVOT_X + dx * c - dy * s,
-      ROD_PITCH_PIVOT_Y + dx * s + dy * c,
+      PITCH_PIVOT_X + dx * c - dy * s,
+      PITCH_PIVOT_Y + dx * s + dy * c,
       src.z
     );
   }
@@ -499,11 +557,11 @@ function initViewer(ctx) {
     if (rad === 0) return out.copy(src);
     const c = Math.cos(rad);
     const s = Math.sin(rad);
-    const dx = src.x - ROD_PITCH_PIVOT_X;
-    const dy = src.y - ROD_PITCH_PIVOT_Y;
+    const dx = src.x - PITCH_PIVOT_X;
+    const dy = src.y - PITCH_PIVOT_Y;
     return out.set(
-      ROD_PITCH_PIVOT_X + dx * c + dy * s,
-      ROD_PITCH_PIVOT_Y - dx * s + dy * c,
+      PITCH_PIVOT_X + dx * c + dy * s,
+      PITCH_PIVOT_Y - dx * s + dy * c,
       src.z
     );
   }
@@ -545,11 +603,37 @@ function initViewer(ctx) {
   let overlayDismissed = false;
   const CHALLENGE = createFightChallenge();
 
+  function speciesReelLoad(sp) {
+    if (sp === 'bluefin') return 6.8;
+    if (sp === 'yellowfin') return 4.2;
+    if (sp === 'bass') return 1.15;
+    if (sp === 'bigsquid') return 0.75;
+    return 0.45;
+  }
+
+  function speciesSurgeAmp(sp) {
+    if (sp === 'bluefin') return 1.35;
+    if (sp === 'yellowfin') return 1.15;
+    if (sp === 'bass') return 1.0;
+    if (sp === 'bigsquid') return 0.75;
+    return 0.45;
+  }
+
+  const TUNA_CAST = {
+    active: false,
+    elapsed: 0,
+    duration: 2.1,
+    splashPlayed: false,
+    strikePlayed: false,
+    targetDistM: reelMeta.defaultHookDistM,
+    paidM: 0,
+  };
+
   const DRAG = {
-    kg: 1.0,
-    fish: 'bigsquid',
-    startDist: 10,
-    fishDist: 10,
+    kg: reelMeta.defaultDragKg,
+    fish: reelMeta.defaultSpecies,
+    startDist: reelMeta.defaultHookDistM,
+    fishDist: reelMeta.defaultHookDistM,
     run: false,
     t: 0,
     omega: 0,
@@ -761,10 +845,10 @@ function initViewer(ctx) {
   document.getElementById('btn-sound').addEventListener('click', () => setSound(!SND.on));
 
   function applyDrag() {
-    const c = DRAG.kg / 10;
+    const c = Math.max(0, Math.min(1, DRAG.kg / reelMeta.maxDragKg));
     ORDER.forEach((id) => { P[id].dragShift = (DRAG_SHIFT[id] || 0) * c; });
     ['felt1', 'felt2', 'felt3'].forEach((id) => { P[id].meshes[0].scale.x = 1 - 0.3 * c; });
-    P.dragKnob.g.rotation.x = (-(DRAG.kg - 1) / 10) * 3 * Math.PI * 2;
+    P.dragKnob.g.rotation.x = (-((DRAG.kg - reelMeta.minDragKg) / reelMeta.maxDragKg)) * 3 * Math.PI * 2;
   }
 
   function turnSpool() {
@@ -806,7 +890,7 @@ function initViewer(ctx) {
       const hex = id === state.selected ? 0x0a4a48 : (id === state.hover ? 0x052a29 : 0x000000);
       const ghost = state.xray && p.shell;
       p.materials.forEach((mat) => {
-        mat.emissive.setHex(hex);
+        if (mat.emissive) mat.emissive.setHex(hex);
         mat.transparent = ghost;
         mat.opacity = ghost ? 0.13 : 1;
         mat.depthWrite = !ghost;
@@ -841,14 +925,16 @@ function initViewer(ctx) {
     let html;
     if (k === 0) {
       html = `<p class="kicker">${esc(i18n.t('stripKicker'))}</p><h2>${esc(i18n.t('stripIntroTitle'))}</h2>` +
-        `<p class="lead">${esc(i18n.t('stripIntroLead'))}</p>` +
-        `<p>${esc(i18n.t('stripDiagramPre'))}<a href="https://www.sl-planets.co.jp/download/00061323.pdf" target="_blank" rel="noopener noreferrer">${esc(i18n.t('stripDiagramLink'))}</a>${esc(i18n.t('stripDiagramPost'))}</p>`;
+        `<p class="lead">${esc(i18n.t(isStella ? 'stripIntroLeadStella' : 'stripIntroLead'))}</p>` +
+        (isStella
+          ? `<p>${esc(i18n.t('stripDiagramStella'))}</p>`
+          : `<p>${esc(i18n.t('stripDiagramPre'))}<a href="https://www.sl-planets.co.jp/download/00061323.pdf" target="_blank" rel="noopener noreferrer">${esc(i18n.t('stripDiagramLink'))}</a>${esc(i18n.t('stripDiagramPost'))}</p>`);
     } else {
       const st = STRIP_STEPS[k - 1];
-      const stCopy = i18n.stripStepCopy(k - 1, st);
+      const stCopy = i18n.stripStepCopy(k - 1, st, activeReelId);
       html = `<p class="kicker">${esc(i18n.t('stripStepKicker', { step: k, total: n }))}</p><h2>${esc(stCopy.t)}</h2><p class="lead">${esc(stCopy.d)}</p>` +
         '<ul class="removed">' + st.p.map((id) => {
-          const pc = i18n.partCopy(id, INFO[id]);
+          const pc = i18n.partCopy(id, INFO[id], activeReelId);
           return `<li><button type="button" class="chip" data-id="${id}"><span class="n">${ORDER.indexOf(id) + 1}</span>${esc(pc.name)}</button></li>`;
         }).join('') + '</ul>';
     }
@@ -857,7 +943,7 @@ function initViewer(ctx) {
       `<button class="btn" type="button" data-step="1"${k === n ? ' disabled' : ''} aria-pressed="true">${esc(k === 0 ? i18n.t('stripStart') : i18n.t('stripNext'))}</button>` +
       `<button class="btn" type="button" data-step="exit">${esc(k === n ? i18n.t('stripReassemble') : i18n.t('stripExit'))}</button></div>`;
     if (state.selected) {
-      const pc = i18n.partCopy(state.selected, INFO[state.selected]);
+      const pc = i18n.partCopy(state.selected, INFO[state.selected], activeReelId);
       html += `<p class="sel"><b>${esc(pc.name)}.</b> ${esc(pc.text)}</p>`;
     }
     return html;
@@ -865,19 +951,27 @@ function initViewer(ctx) {
 
   function dragCard() {
     const reeling = state.demo && state.demoReeling;
-    let html = `<p class="kicker">${esc(i18n.t('dragKicker'))}</p><h2>${esc(i18n.t('dragTitle'))}</h2>` +
-      `<p class="lead">${esc(i18n.t('dragLead'))}</p>` +
-      `<div class="dg-set"><label for="drag-kg">${esc(i18n.t('dragLabel'))}</label><input id="drag-kg" type="range" min="0.2" max="10" step="0.1" value="${DRAG.kg}" aria-describedby="dg-fill-hint"><output id="drag-out" for="drag-kg"></output></div>` +
+    const goLabel = TUNA_CAST.active
+      ? i18n.t('dragCastingNow')
+      : CHALLENGE.active && !CHALLENGE.outcome
+        ? i18n.t('dragNextSurge')
+        : i18n.t(isStella ? 'dragCastPopper' : 'dragStartFight');
+    const fillOptions = [
+      ['current', i18n.t('dragFillCurrent', { m: DRAG.entryFill.toFixed(1) })],
+      ...reelMeta.fillPresets.map((m) => [m, `${m} m`]),
+    ];
+    let html = `<p class="kicker">${esc(i18n.t(isStella ? 'dragKickerTuna' : 'dragKicker'))}</p><h2>${esc(i18n.t(isStella ? 'dragTitleTuna' : 'dragTitle'))}</h2>` +
+      `<p class="lead">${esc(i18n.t(isStella ? 'dragLeadTuna' : 'dragLead'))}</p>` +
+      `<div class="dg-set"><label for="drag-kg">${esc(i18n.t('dragLabel'))}</label><input id="drag-kg" type="range" min="${reelMeta.minDragKg}" max="${reelMeta.maxDragKg}" step="${reelMeta.dragStepKg}" value="${DRAG.kg}" aria-describedby="dg-fill-hint"><output id="drag-out" for="drag-kg"></output></div>` +
       `<p class="dg-hint" id="dg-fill-hint">${esc(i18n.t('dragFillHint'))}</p>` +
-      `<div class="dg-dist"><label for="drag-dist">${esc(i18n.t('dragHookedDistance'))}</label><input id="drag-dist" type="range" min="2" max="50" step="1" value="${DRAG.startDist}"><output id="drag-dist-out" for="drag-dist">${DRAG.startDist} m</output></div>` +
-      `<label class="dg-fill">${esc(i18n.t('dragStartingFill'))}<select id="dg-fill">` + [
-        ['current', i18n.t('dragFillCurrent', { m: DRAG.entryFill.toFixed(1) })], ['30', '30 m'], ['150', '150 m'], ['200', '200 m'],
-      ].map((fill) => `<option value="${fill[0]}"${DRAG.fillChoice === fill[0] ? ' selected' : ''}>${esc(fill[1])}</option>`).join('') +
+      `<div class="dg-dist"><label for="drag-dist">${esc(i18n.t(isStella ? 'dragCastDistance' : 'dragHookedDistance'))}</label><input id="drag-dist" type="range" min="${reelMeta.minHookDistM}" max="${reelMeta.maxHookDistM}" step="1" value="${DRAG.startDist}"><output id="drag-dist-out" for="drag-dist">${DRAG.startDist} m</output></div>` +
+      `<label class="dg-fill">${esc(i18n.t('dragStartingFill'))}<select id="dg-fill">` + fillOptions
+        .map((fill) => `<option value="${fill[0]}"${DRAG.fillChoice === fill[0] ? ' selected' : ''}>${esc(fill[1])}</option>`).join('') +
       '</select></label>' +
       `<div class="dg-fish" role="group" aria-label="${esc(i18n.t('dragFishGroupAria'))}">` + Object.keys(FISH).map((k) =>
         `<button type="button" class="btn" data-fish="${k}" aria-pressed="${k === DRAG.fish}">${esc(i18n.fishName(k))}</button>`
       ).join('') + '</div>' +
-      `<div class="dg-actions"><button type="button" class="btn" data-dg="go" style="grid-column:1/-1">${esc(CHALLENGE.active && !CHALLENGE.outcome ? i18n.t('dragNextSurge') : i18n.t('dragStartFight'))}</button>` +
+      `<div class="dg-actions"><button type="button" class="btn" data-dg="go" style="grid-column:1/-1"${TUNA_CAST.active ? ' disabled' : ''}>${esc(goLabel)}</button>` +
       `<button type="button" class="btn dg-reel-hold${reeling ? ' is-reeling' : ''}" data-dg="reel-hold" aria-pressed="${reeling}" title="${esc(i18n.t('dragHoldToReelHint'))}">${esc(reeling ? i18n.t('dragReeling') : i18n.t('dragHoldToReel'))}</button>` +
       `<button type="button" class="btn dg-pump-hold${ROD_PITCH.pumping ? ' is-pumping' : ''}" data-dg="pump-hold" aria-pressed="${ROD_PITCH.pumping}" title="${esc(i18n.t('rodPumpHint'))}">${esc(ROD_PITCH.pumping ? i18n.t('rodPumping') : i18n.t('rodPumpHold'))}</button>` +
       `<button type="button" class="btn" data-dg="sound" aria-pressed="${SND.on}">${esc(i18n.t('btnSound'))}</button>` +
@@ -907,7 +1001,7 @@ function initViewer(ctx) {
       `<p class="dg-note">${esc(i18n.t('dragNote'))}</p>` +
       `<div class="stepnav two"><button class="btn" type="button" data-dg="reset">${esc(i18n.t('dragResetFill'))}</button><button class="btn" type="button" data-dg="exit">${esc(i18n.t('dragExit'))}</button></div>`;
     if (state.selected) {
-      const pc = i18n.partCopy(state.selected, INFO[state.selected]);
+      const pc = i18n.partCopy(state.selected, INFO[state.selected], activeReelId);
       html += `<p class="sel"><b>${esc(pc.name)}.</b> ${esc(pc.text)}</p>`;
     }
     return html;
@@ -935,12 +1029,12 @@ function initViewer(ctx) {
       detail.innerHTML = stripCard();
     } else if (!id) {
       detail.innerHTML = `<p class="kicker">${esc(i18n.t('exploreKicker'))}</p><h2>${esc(i18n.t('exploreTitle'))}</h2>` +
-        `<p class="lead">${esc(i18n.t('exploreLead', { count: ORDER.length }))}</p>` +
-        `<p>${esc(i18n.t('exploreControls'))}</p>` +
-        `<p>${esc(i18n.t('exploreHint'))}</p>`;
+        `<p class="lead">${esc(i18n.t(isStella ? 'exploreLeadStella' : 'exploreLead', { count: ORDER.length }))}</p>` +
+        `<p>${esc(i18n.t(isStella ? 'exploreControlsStella' : 'exploreControls'))}</p>` +
+        `<p>${esc(i18n.t(isStella ? 'exploreHintStella' : 'exploreHint'))}</p>`;
     } else {
       const d = INFO[id];
-      const pc = i18n.partCopy(id, d);
+      const pc = i18n.partCopy(id, d, activeReelId);
       detail.innerHTML = `<p class="kicker">${esc(i18n.t('partNumber', { num: ORDER.indexOf(id) + 1, group: i18n.groupLabel(d.group) }))}</p><h2>${esc(pc.name)}</h2><p class="lead">${esc(pc.text)}</p>` +
         '<dl class="facts">' + pc.facts.map((f) => `<dt>${esc(f[0])}</dt><dd>${esc(f[1])}</dd>`).join('') + '</dl>';
     }
@@ -980,7 +1074,7 @@ function initViewer(ctx) {
         lastGroup = INFO[id].group;
         html += `<li class="group" data-group="${lastGroup}">${esc(i18n.groupLabel(lastGroup))}</li>`;
       }
-      const pc = i18n.partCopy(id, INFO[id]);
+      const pc = i18n.partCopy(id, INFO[id], activeReelId);
       html += `<li><button class="part" type="button" data-id="${id}" aria-current="false"><span class="n">${i + 1}</span><span class="name">${esc(pc.name)}</span></button></li>`;
       const b = document.createElement('button');
       b.type = 'button';
@@ -1001,7 +1095,7 @@ function initViewer(ctx) {
       li.textContent = i18n.groupLabel(li.dataset.group);
     });
     ORDER.forEach((id) => {
-      const pc = i18n.partCopy(id, INFO[id]);
+      const pc = i18n.partCopy(id, INFO[id], activeReelId);
       const nameEl = list.querySelector(`.part[data-id="${id}"] .name`);
       if (nameEl) nameEl.textContent = pc.name;
       if (pinEls[id]) {
@@ -1011,10 +1105,86 @@ function initViewer(ctx) {
     });
   }
 
+  function applyReelHeader() {
+    document.title = i18n.t(isStella ? 'pageTitleStella' : 'pageTitle');
+    if (heroBrandEl) heroBrandEl.textContent = i18n.t(isStella ? 'eyebrowBrandStella' : 'eyebrowBrand');
+    if (heroTechEl) heroTechEl.textContent = i18n.t(isStella ? 'eyebrowTechStella' : 'eyebrowTech');
+    if (heroWordEl) heroWordEl.textContent = isStella ? 'Stella SW' : 'Emeraldas';
+    if (heroAccentEl) heroAccentEl.textContent = isStella ? '20000PG' : 'Air';
+    if (heroSubtitleEl) heroSubtitleEl.textContent = i18n.t(isStella ? 'heroSubtitleStella' : 'heroSubtitle');
+    if (specWeightEl) specWeightEl.textContent = reelMeta.specs.weight;
+    if (specRatioEl) specRatioEl.textContent = reelMeta.specs.gearRatio;
+    if (specRetrieveEl) specRetrieveEl.textContent = reelMeta.specs.retrieve;
+    if (specDragEl) specDragEl.textContent = reelMeta.specs.maxDrag;
+    if (specBearingsEl) specBearingsEl.textContent = reelMeta.specs.bearings;
+    if (disclaimerNoteEl) disclaimerNoteEl.textContent = i18n.t(isStella ? 'disclaimerNoteStella' : 'disclaimerNote');
+    const mqLabel = dockEl && dockEl.querySelector('[data-cam="mq"] .dock-label');
+    if (mqLabel) mqLabel.textContent = i18n.t(isStella ? 'dockHagane' : 'dockMq');
+    const dragBtn = document.getElementById('btn-drag');
+    if (dragBtn) dragBtn.textContent = i18n.t(isStella ? 'btnDragTuna' : 'btnDrag');
+  }
+
+  function openReelSelector(allowClose = true) {
+    if (!reelSelectorEl) return;
+    reelSelectorEl.hidden = false;
+    if (rsCloseBtn) rsCloseBtn.hidden = !allowClose;
+    reelSelectorEl.querySelectorAll('[data-reel-card]').forEach((card) => {
+      card.classList.toggle('is-active-reel', allowClose && card.dataset.reelCard === activeReelId);
+    });
+  }
+
+  function closeReelSelector() {
+    if (!reelSelectorEl) return;
+    reelSelectorEl.hidden = true;
+  }
+
+  function chooseReel(targetReelId, mode = 'explore') {
+    const cleanId = isValidReelId(targetReelId) ? targetReelId : DEFAULT_REEL_ID;
+    const wantDemo = mode === 'demo';
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.set('reel', cleanId);
+    if (wantDemo) nextUrl.searchParams.set('demo', '1');
+    else nextUrl.searchParams.delete('demo');
+
+    if (cleanId === activeReelId) {
+      try { window.history.replaceState(null, '', nextUrl.toString()); } catch (err) {}
+      closeReelSelector();
+      if (wantDemo) {
+        if (!state.demo) setDemo(true);
+      } else if (state.demo) {
+        setDemo(false);
+        goHome(pickables);
+      }
+      return;
+    }
+    window.location.assign(nextUrl.toString());
+  }
+
+  if (reelsBtn) reelsBtn.addEventListener('click', () => openReelSelector(true));
+  if (rsCloseBtn) rsCloseBtn.addEventListener('click', () => closeReelSelector());
+  if (rsLangBtn) rsLangBtn.addEventListener('click', () => applyLanguage(i18n.getLang() === 'fr' ? 'en' : 'fr', true));
+  if (reelSelectorEl) {
+    reelSelectorEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-select-reel]');
+      if (btn) {
+        chooseReel(btn.dataset.selectReel, btn.dataset.mode || 'explore');
+        return;
+      }
+      if (e.target === reelSelectorEl && rsCloseBtn && !rsCloseBtn.hidden) {
+        closeReelSelector();
+      }
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !reelSelectorEl.hidden && rsCloseBtn && !rsCloseBtn.hidden) {
+        e.preventDefault();
+        closeReelSelector();
+      }
+    });
+  }
+
   function applyLanguage(nextLang, persist = false) {
     const lang = i18n.setLang(nextLang);
     document.documentElement.lang = lang;
-    document.title = i18n.t('pageTitle');
     if (persist) {
       try { localStorage.setItem(LANG_STORAGE_KEY, lang); } catch (e) {}
     }
@@ -1022,14 +1192,18 @@ function initViewer(ctx) {
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       el.textContent = i18n.t(el.dataset.i18n);
     });
+    applyReelHeader();
 
-    if (langBtn) {
-      langBtn.title = i18n.t('langSwitchTitle');
-      langBtn.setAttribute('aria-label', i18n.t('langSwitchAria'));
-      langBtn.querySelectorAll('[data-lang-opt]').forEach((opt) => {
+    [langBtn, rsLangBtn].forEach((btn) => {
+      if (!btn) return;
+      btn.title = i18n.t('langSwitchTitle');
+      btn.setAttribute('aria-label', i18n.t('langSwitchAria'));
+      btn.querySelectorAll('[data-lang-opt]').forEach((opt) => {
         opt.classList.toggle('is-active', opt.dataset.langOpt === lang);
       });
-    }
+    });
+    if (reelsBtn) reelsBtn.title = i18n.t('btnReelsTitle');
+    if (rsCloseBtn) rsCloseBtn.setAttribute('aria-label', i18n.t('selectorCloseAria'));
 
     canvas.setAttribute('aria-label', i18n.t('canvasAria'));
     const specsEl = document.querySelector('.specs');
@@ -1389,7 +1563,7 @@ function initViewer(ctx) {
     }
     if (id) {
       const r = app.getBoundingClientRect();
-      const pc = i18n.partCopy(id, INFO[id]);
+      const pc = i18n.partCopy(id, INFO[id], activeReelId);
       tip.textContent = windable ? i18n.t('tipDragToWind', { name: pc.name }) : pc.name;
       tip.hidden = false;
       tip.style.transform = `translate(${e.clientX - r.left + 14}px,${e.clientY - r.top + 16}px)`;
@@ -1801,6 +1975,7 @@ function initViewer(ctx) {
     }
     const isEscaped = CHALLENGE.outcome === 'escaped';
     const isSquid = DRAG.fish === 'squid' || DRAG.fish === 'bigsquid';
+    const isTuna = DRAG.fish === 'yellowfin' || DRAG.fish === 'bluefin';
     fightOverlayEl.dataset.outcome = CHALLENGE.outcome;
 
     if (isEscaped) {
@@ -1822,20 +1997,20 @@ function initViewer(ctx) {
         foReason.textContent = i18n.t('failSlackLine');
         foTip.textContent = i18n.t('tipSlackLine');
       } else {
-        foReason.textContent = i18n.t(isSquid ? 'failDragTightSquid' : 'failDragTightBass');
-        foTip.textContent = i18n.t(isSquid ? 'tipDragTightSquid' : 'tipDragTightBass');
+        foReason.textContent = i18n.t(isTuna ? 'failDragTightTuna' : isSquid ? 'failDragTightSquid' : 'failDragTightBass');
+        foTip.textContent = i18n.t(isTuna ? 'tipDragTightTuna' : isSquid ? 'tipDragTightSquid' : 'tipDragTightBass');
       }
       foRetry.textContent = i18n.t('overlayRetry');
     } else {
       foKicker.textContent = i18n.t('overlayWonKicker');
       foTitle.textContent = i18n.t('overlayWonTitle');
-      foReason.textContent = i18n.t('overlayWonReason', { species: i18n.fishName(DRAG.fish).toLowerCase() });
+      foReason.textContent = i18n.t(isTuna ? 'overlayWonReasonTuna' : 'overlayWonReason', { species: i18n.fishName(DRAG.fish).toLowerCase() });
       foTip.textContent = i18n.t('overlayWonTip');
       foRetry.textContent = i18n.t('overlayFightAgain');
     }
     foDismiss.textContent = i18n.t('overlayInspect');
 
-    const peakVal = Math.max(CHALLENGE.peakPull, DRAG.peak, DRAG.fish === 'bass' ? 1.15 : DRAG.fish === 'bigsquid' ? 0.75 : 0.45);
+    const peakVal = Math.max(CHALLENGE.peakPull, DRAG.peak, speciesReelLoad(DRAG.fish));
     const maxDistVal = Math.max(CHALLENGE.maxDistM, DRAG.fishDist, DRAG.startDist);
     const timeVal = Math.max(0.1, CHALLENGE.fightElapsed || DRAG.t);
     foStats.innerHTML =
@@ -1863,6 +2038,13 @@ function initViewer(ctx) {
     }
 
     if (fightHudPillEl) {
+      if (TUNA_CAST.active) {
+        const castProg = Math.min(1, TUNA_CAST.elapsed / TUNA_CAST.duration);
+        fightHudPillEl.textContent = i18n.t(castProg >= 0.80 ? 'hudTunaBlowup' : 'hudCastingPopper');
+        fightHudPillEl.dataset.tone = castProg >= 0.80 ? 'danger' : 'warn';
+        fightHudPillEl.hidden = false;
+        return;
+      }
       const code = CHALLENGE.warningCode;
       if (!code) {
         fightHudPillEl.hidden = true;
@@ -1876,7 +2058,7 @@ function initViewer(ctx) {
           'low-spool': { key: 'hudLowSpool', tone: 'danger' },
           telegraph: { key: 'hudTelegraph', tone: 'warn' },
           'reel-now': { key: 'hudReelNow', tone: 'rest' },
-          'hold-drag': { key: 'hudHoldDrag', tone: 'surge' },
+          'hold-drag': { key: isStella ? 'hudHoldDragStella' : 'hudHoldDrag', tone: 'surge' },
         };
         const cfg = MAP[code];
         if (cfg) {
@@ -1934,7 +2116,7 @@ function initViewer(ctx) {
     setSpin(false);
     stopDrag(true);
     overlayDismissed = false;
-    const refPeak = Math.max(CHALLENGE.peakPull, DRAG.peak) || (DRAG.fish === 'bass' ? 1.15 : DRAG.fish === 'bigsquid' ? 0.75 : 0.45);
+    const refPeak = Math.max(CHALLENGE.peakPull, DRAG.peak) || speciesReelLoad(DRAG.fish);
     DRAG.verdict = evaluateFightVerdict({
       species: DRAG.fish,
       peakPull: refPeak,
@@ -2045,6 +2227,7 @@ function initViewer(ctx) {
       applyMarineFraming('fight', false);
       setDockActive('fight');
     } else {
+      cancelTunaCast();
       cancelDragRun();
       clearRodPitchInputs();
       resetGameFeel(GAME_FEEL);
@@ -2102,7 +2285,17 @@ function initViewer(ctx) {
     say('');
   }
 
+  function cancelTunaCast() {
+    if (!TUNA_CAST.active) return;
+    TUNA_CAST.active = false;
+    TUNA_CAST.elapsed = 0;
+    TUNA_CAST.splashPlayed = false;
+    TUNA_CAST.strikePlayed = false;
+    TUNA_CAST.paidM = 0;
+  }
+
   function restoreDragFill() {
+    cancelTunaCast();
     resetDragRun();
     clearRodPitchInputs();
     resetGameFeel(GAME_FEEL);
@@ -2124,7 +2317,7 @@ function initViewer(ctx) {
     marine.setSpecies(DRAG.fish);
     DRAG.run = true;
     DRAG.status = state.bailCaptured ? 'Holding' : 'Closing bail';
-    const surgeAmp = DRAG.fish === 'bass' ? 1.0 : DRAG.fish === 'bigsquid' ? 0.75 : 0.45;
+    const surgeAmp = speciesSurgeAmp(DRAG.fish);
     playSurgeSplash(surgeAmp);
     addCameraTrauma(GAME_FEEL, 0.22 + surgeAmp * 0.16, reduceMotion);
     triggerHitStop(GAME_FEEL, 0.035, reduceMotion);
@@ -2132,25 +2325,12 @@ function initViewer(ctx) {
     drawDragChart();
   }
 
-  function startRun() {
-    if (!isAssembled()) return;
-    stopCast();
-    stopDemoReel();
-    setBail(false);
-    soundCtx();
-    // If previous fight already ended (won or escaped) or spool is empty, start a clean rematch at startDist.
-    // Otherwise ALWAYS resume pushing strictly from wherever the fish stopped!
-    const shouldResetFill = !!CHALLENGE.outcome || LINE.m <= 0.05 || DRAG.status === 'Line exhausted';
-    if (shouldResetFill) {
-      restoreDragFill();
-    } else {
-      resetDragRun();
-    }
+  function beginImmediateFightRun() {
     beginFightSurge(CHALLENGE, DRAG.fishDist);
     marine.setSpecies(DRAG.fish);
     DRAG.run = true;
     DRAG.status = state.bailCaptured ? 'Holding' : 'Closing bail';
-    const surgeAmp = DRAG.fish === 'bass' ? 1.0 : DRAG.fish === 'bigsquid' ? 0.75 : 0.45;
+    const surgeAmp = speciesSurgeAmp(DRAG.fish);
     playSurgeSplash(surgeAmp);
     addCameraTrauma(GAME_FEEL, 0.24 + surgeAmp * 0.16, reduceMotion);
     triggerHitStop(GAME_FEEL, 0.04, reduceMotion);
@@ -2158,6 +2338,46 @@ function initViewer(ctx) {
     syncFightHudAndDanger();
     updateDragReadouts();
     drawDragChart();
+  }
+
+  function startRun() {
+    if (!isAssembled() || TUNA_CAST.active) return;
+    stopCast();
+    stopDemoReel();
+    soundCtx();
+    const shouldResetFill = !!CHALLENGE.outcome || LINE.m <= 0.05 || DRAG.status === 'Line exhausted';
+    const isFreshCast = reelMeta.castToStrike && (shouldResetFill || !CHALLENGE.active);
+
+    if (shouldResetFill) {
+      restoreDragFill();
+    } else {
+      resetDragRun();
+    }
+
+    if (isFreshCast) {
+      // Offshore Tuna Casting sequence: open bail -> ballistic topwater popper cast -> surface blowup -> screaming drag run!
+      setBail(true);
+      TUNA_CAST.active = true;
+      TUNA_CAST.elapsed = 0;
+      TUNA_CAST.duration = reduceMotion ? 0.35 : 2.1;
+      TUNA_CAST.splashPlayed = false;
+      TUNA_CAST.strikePlayed = false;
+      TUNA_CAST.targetDistM = DRAG.startDist;
+      TUNA_CAST.paidM = 0;
+      DRAG.fishDist = DRAG.startDist;
+      DRAG.status = 'Holding';
+      marine.setSpecies(DRAG.fish);
+      playSurgeSplash(0.55);
+      addCameraTrauma(GAME_FEEL, 0.16, reduceMotion);
+      renderFightOverlay();
+      syncFightHudAndDanger();
+      updateDragReadouts();
+      drawDragChart();
+      return;
+    }
+
+    setBail(false);
+    beginImmediateFightRun();
   }
 
   // Tactile Hold-to-Reel and Hold-to-Pump buttons
@@ -2271,7 +2491,7 @@ function initViewer(ctx) {
       updateDragReadouts();
       drawDragChart();
     } else if (e.target.id === 'drag-dist') {
-      DRAG.startDist = Math.max(2, Math.min(50, Math.round(+e.target.value)));
+      DRAG.startDist = Math.max(reelMeta.minHookDistM, Math.min(reelMeta.maxHookDistM, Math.round(+e.target.value)));
       stopDemoReel();
       setSpin(false);
       restoreDragFill();
@@ -2418,7 +2638,7 @@ function initViewer(ctx) {
       const currentLimit = dragLimit(DRAG.kg, LINE.rFull, packRadius(), DRAG.omega > 0);
       const activePull = DRAG.run
         ? DRAG.pull
-        : (state.demoReeling && DRAG.fishDist > LANDED_DIST_M ? (DRAG.fish === 'bass' ? 1.15 : DRAG.fish === 'bigsquid' ? 0.75 : 0.45) : 0);
+        : (state.demoReeling && DRAG.fishDist > LANDED_DIST_M ? speciesReelLoad(DRAG.fish) : 0);
       const tState = computeTensionState({
         species: DRAG.fish,
         pullKgf: activePull,
@@ -2449,7 +2669,12 @@ function initViewer(ctx) {
 
     const goBtn = detail.querySelector('[data-dg="go"]');
     if (goBtn) {
-      goBtn.textContent = CHALLENGE.active && !CHALLENGE.outcome ? i18n.t('dragNextSurge') : i18n.t('dragStartFight');
+      goBtn.disabled = TUNA_CAST.active;
+      goBtn.textContent = TUNA_CAST.active
+        ? i18n.t('dragCastingNow')
+        : CHALLENGE.active && !CHALLENGE.outcome
+          ? i18n.t('dragNextSurge')
+          : i18n.t(isStella ? 'dragCastPopper' : 'dragStartFight');
     }
 
     const verdictEl = document.getElementById('dg-verdict');
@@ -2802,24 +3027,50 @@ function initViewer(ctx) {
         pt(GUIDE.x, GUIDE.y, GUIDE.z);
       }
     } else {
-      const lipX = 5.49 + ox;
-      const lipRadius = 2.36;
+      const lipX = LIP_X + ox;
+      const lipRadius = LIP_RADIUS;
       const phi = wrapState.wrapTip
         ? wrapState.wrapTip.angle - tangentOffset + P.spool.g.rotation.x
         : Math.atan2(firstGuide.z, firstGuide.y) - (state.castPhase || 0);
       const cp = Math.cos(phi);
       const sp = Math.sin(phi);
-      pt((wrapState.wrapTip ? wrapState.wrapTip.x : 5.05) + ox, rp * cp, rp * sp);
+      pt((wrapState.wrapTip ? wrapState.wrapTip.x : WRAP_TIP_X) + ox, rp * cp, rp * sp);
       pt(lipX - 0.23, lipRadius * cp, lipRadius * sp);
       pt(lipX, lipRadius * cp, lipRadius * sp);
       tagStart = n - 1;
-      const sag = state.castRun ? 0 : 3.2 * state.slack;
-      for (let k = 1; k <= 48; k++) {
-        const f = Math.pow(k / 48, 1.6);
+      const isCastingNow = state.castRun || TUNA_CAST.active;
+      const sag = isCastingNow ? 0 : 3.2 * state.slack;
+      const spiralSegs = TUNA_CAST.active && guides && guides.length ? 22 : 48;
+      for (let k = 1; k <= spiralSegs; k++) {
+        const f = Math.pow(k / spiralSegs, 1.6);
         const dx = (firstGuide.x - lipX) * f;
-        const angle = phi + (state.castRun ? 0.48 * dx : 0);
-        const radius = lipRadius * (1 - f) * Math.exp(-dx / (state.castRun ? 9 : 5));
+        const angle = phi + (isCastingNow ? 0.48 * dx : 0);
+        const radius = lipRadius * (1 - f) * Math.exp(-dx / (isCastingNow ? 9 : 5));
         pt(lipX + dx, firstGuide.y * f + radius * Math.cos(angle) - sag * 4 * f * (1 - f), firstGuide.z * f + radius * Math.sin(angle));
+      }
+      if (TUNA_CAST.active && state.demo && guides && guides.length) {
+        for (let gi = 1; gi < guides.length; gi++) {
+          const gp = guides[gi];
+          pt(gp.x, gp.y, gp.z);
+        }
+        const tipIdx = n - 1;
+        freeLineStartIdx = tipIdx;
+        const tipX = LP[tipIdx].x;
+        const tipY = LP[tipIdx].y;
+        const tipZ = LP[tipIdx].z;
+        const castPts = marine.getLineWaypoints();
+        const lureWorld = castPts[0] || marine.getAttachPoint(fishAttach);
+        const lurePt = worldMirrorToRoot(lureWorld, fishLocalTmpA);
+        const segs = 16;
+        const arcLift = 3.2 * Math.sin(Math.min(1, TUNA_CAST.elapsed / Math.max(0.1, TUNA_CAST.duration)) * Math.PI);
+        for (let k = 1; k <= segs; k++) {
+          const f = k / segs;
+          pt(
+            tipX + (lurePt.x - tipX) * f,
+            tipY + (lurePt.y - tipY) * f + arcLift * 4 * f * (1 - f),
+            tipZ + (lurePt.z - tipZ) * f
+          );
+        }
       }
     }
 
@@ -2948,14 +3199,46 @@ function initViewer(ctx) {
     if (!DRAG.run && SND.drag) stopDrag();
     if (state.demo) {
       const currentLimit = dragLimit(DRAG.kg, LINE.rFull, packRadius(), DRAG.omega > 0);
-      const reelLoad = DRAG.fish === 'bass' ? 1.15 : DRAG.fish === 'bigsquid' ? 0.75 : 0.45;
+      const reelLoad = speciesReelLoad(DRAG.fish);
       const isEscaped = CHALLENGE.outcome === 'escaped';
       const isWon = CHALLENGE.outcome === 'won';
       const isReelingNow = state.demoReeling || state.spin || manualReeling;
       const simDt = fixed.simDt;
 
+      // Advance Offshore Tuna Casting ballistic popper cast -> water splash -> topwater blowup strike!
+      let castProg = 0;
+      if (TUNA_CAST.active) {
+        TUNA_CAST.elapsed += dt;
+        castProg = Math.min(1, TUNA_CAST.elapsed / Math.max(0.05, TUNA_CAST.duration));
+        const flightFrac = Math.min(1, castProg / 0.56);
+        const desiredPaid = TUNA_CAST.targetDistM * flightFrac;
+        const payDelta = Math.max(0, desiredPaid - TUNA_CAST.paidM);
+        if (payDelta > 0 && LINE.m > 0.5) {
+          const radius = packRadius();
+          const moved = applyLineMotion(0, Math.min(payDelta, Math.max(0, LINE.m - 10)), Math.max(0.008, dt));
+          TUNA_CAST.paidM += moved.paid;
+          state.castPhase += (moved.paid * 200) / Math.max(1, radius + packRadius());
+        }
+        if (castProg >= 0.54 && !TUNA_CAST.splashPlayed) {
+          TUNA_CAST.splashPlayed = true;
+          playSurgeSplash(0.85);
+          addCameraTrauma(GAME_FEEL, 0.22, reduceMotion);
+        }
+        if (castProg >= 0.82 && !TUNA_CAST.strikePlayed) {
+          TUNA_CAST.strikePlayed = true;
+          playSurgeSplash(1.4);
+          addCameraTrauma(GAME_FEEL, 0.52, reduceMotion);
+          triggerHitStop(GAME_FEEL, 0.055, reduceMotion);
+        }
+        if (castProg >= 1.0) {
+          TUNA_CAST.active = false;
+          setBail(false);
+          beginImmediateFightRun();
+        }
+      }
+
       // Pump & Wind kinematics run on deterministic fixed simDt
-      const pumpStep = !CHALLENGE.outcome && simDt > 0
+      const pumpStep = !CHALLENGE.outcome && !TUNA_CAST.active && simDt > 0
         ? computePumpStep({
             pitchDeg: ROD_PITCH.deg,
             pitchVelDegS: ROD_PITCH.vel,
@@ -2967,7 +3250,7 @@ function initViewer(ctx) {
         : { liftGainM: 0, retrieveMultiplier: 1.0, pumpLoadKgf: 0 };
       ROD_PITCH.retrieveMult = pumpStep.retrieveMultiplier;
 
-      if (!CHALLENGE.outcome && !DRAG.run && pumpStep.liftGainM > 0) {
+      if (!CHALLENGE.outcome && !TUNA_CAST.active && !DRAG.run && pumpStep.liftGainM > 0) {
         if (!CHALLENGE.active) {
           CHALLENGE.active = true;
           CHALLENGE.phase = 'rest';
@@ -2984,16 +3267,18 @@ function initViewer(ctx) {
         ? 0
         : isWon
           ? 0.06
-          : DRAG.run
-            ? DRAG.pull + pumpStep.pumpLoadKgf * 0.4
-            : (state.demoReeling && DRAG.fishDist > LANDED_DIST_M
-              ? reelLoad + 0.14 * Math.sin(elapsed * 6.5) + pumpStep.pumpLoadKgf * 0.5
-              : (DRAG.fishDist > LANDED_DIST_M ? 0.08 + pumpStep.pumpLoadKgf : 0));
+          : TUNA_CAST.active
+            ? (castProg >= 0.82 ? speciesReelLoad(DRAG.fish) * 0.65 : 0.12)
+            : DRAG.run
+              ? DRAG.pull + pumpStep.pumpLoadKgf * 0.4
+              : (state.demoReeling && DRAG.fishDist > LANDED_DIST_M
+                ? reelLoad + 0.14 * Math.sin(elapsed * 6.5) + pumpStep.pumpLoadKgf * 0.5
+                : (DRAG.fishDist > LANDED_DIST_M ? 0.08 + pumpStep.pumpLoadKgf : 0));
 
       // Dramatic GTA-style slow-mo time dilation during the first 2.2 s of the fish escape animation!
       const challengeDt = isEscaped
         ? dt * (CHALLENGE.escapeElapsed < 2.2 ? 0.34 : 0.68)
-        : simDt;
+        : TUNA_CAST.active ? 0 : simDt;
 
       const chStep = challengeDt > 0
         ? stepFightChallenge(CHALLENGE, {
@@ -3055,6 +3340,9 @@ function initViewer(ctx) {
         escaped: nowEscaped,
         escapeElapsed: CHALLENGE.escapeElapsed,
         rodTipPos: rodTipWorldTmp,
+        castingPopper: TUNA_CAST.active,
+        castProgress: castProg,
+        castDistM: TUNA_CAST.targetDistM,
       });
       marine.getCreaturePosition(fishPosTmp);
       rod.update({
@@ -3136,9 +3424,20 @@ function initViewer(ctx) {
   resize();
   goHome(pickables, true);
   applyCamera();
+  if (!hasExplicitReel) {
+    openReelSelector(false);
+  } else if (autoStartDemo) {
+    setDemo(true);
+  }
   requestAnimationFrame(frame);
 
   window.__reel = {
+    activeReelId,
+    reelMeta,
+    openReelSelector,
+    closeReelSelector,
+    chooseReel,
+    TUNA_CAST,
     select,
     state,
     setXray,
