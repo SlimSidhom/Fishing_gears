@@ -145,11 +145,17 @@ export function stepGameFeelVisuals(gf, {
   gf.shakeTime += safeDt;
 
   const mag = gf.trauma * gf.trauma;
-  const t = gf.shakeTime;
-  // Multi-harmonic organic vibration (no Math.random jitter)
-  gf.shakeX = mag * (Math.sin(t * 47.3) * 0.65 + Math.sin(t * 79.1 + 1.1) * 0.35);
-  gf.shakeY = mag * (Math.cos(t * 53.7 + 0.4) * 0.65 + Math.sin(t * 89.3 + 2.2) * 0.35);
-  gf.shakeRoll = mag * 0.012 * Math.sin(t * 41.9 + 0.7);
+  if (mag === 0) {
+    gf.shakeX = 0;
+    gf.shakeY = 0;
+    gf.shakeRoll = 0;
+  } else {
+    const t = gf.shakeTime;
+    // Multi-harmonic organic vibration (no Math.random jitter)
+    gf.shakeX = mag * (Math.sin(t * 47.3) * 0.65 + Math.sin(t * 79.1 + 1.1) * 0.35);
+    gf.shakeY = mag * (Math.cos(t * 53.7 + 0.4) * 0.65 + Math.sin(t * 89.3 + 2.2) * 0.35);
+    gf.shakeRoll = mag * 0.012 * Math.sin(t * 41.9 + 0.7);
+  }
 
   // Subtle camera FOV widening during high-speed runs for heightened speed sensation
   const targetFovBoost = running
