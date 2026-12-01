@@ -78,7 +78,7 @@ jobs:
             exit 1
           fi
 
-          npx cf deploy ./dist --message "Deploy ${GITHUB_SHA::7} from ${GITHUB_REF_NAME}"
+          npx cf deploy ./dist --force --message "Deploy ${GITHUB_SHA::7} from ${GITHUB_REF_NAME}"
 
           {
             echo "### Deployed to Cloudflare Workers"
