@@ -28,11 +28,13 @@
   --accent-bright: #00b3a4;
   --accent-ink: #ffffff;
   --accent-soft: rgba(0, 179, 164, .14);
+  --accent-text: #006158;
   --accent-glow: rgba(0, 179, 164, .28);
 
   --egi: #d94312;
   --egi-bright: #ff5a26;
   --egi-soft: rgba(255, 90, 38, .13);
+  --egi-text: #a3300c;
 
   --ok: #009276;
   --warn: #d46b08;
@@ -89,11 +91,13 @@
     --accent-bright: #5cf8e9;
     --accent-ink: #032220;
     --accent-soft: rgba(46, 242, 223, .15);
+    --accent-text: #2ef2df;
     --accent-glow: rgba(46, 242, 223, .32);
 
     --egi: #ff7a45;
     --egi-bright: #ff8e5c;
     --egi-soft: rgba(255, 128, 72, .16);
+    --egi-text: #ff7a45;
 
     --ok: #2ef2df;
     --warn: #ffb020;
@@ -138,11 +142,13 @@
   --accent-bright: #5cf8e9;
   --accent-ink: #032220;
   --accent-soft: rgba(46, 242, 223, .15);
+  --accent-text: #2ef2df;
   --accent-glow: rgba(46, 242, 223, .32);
 
   --egi: #ff7a45;
   --egi-bright: #ff8e5c;
   --egi-soft: rgba(255, 128, 72, .16);
+  --egi-text: #ff7a45;
 
   --ok: #2ef2df;
   --warn: #ffb020;
@@ -253,7 +259,7 @@ button, input, select { font: inherit; color: inherit; }
   font: 700 12px/1 var(--font-display);
   letter-spacing: .18em;
   text-transform: uppercase;
-  color: var(--egi);
+  color: var(--egi-text);
 }
 .eyebrow-dot {
   width: 8px;
@@ -268,8 +274,8 @@ button, input, select { font: inherit; color: inherit; }
   border-radius: 999px;
   background: var(--accent-soft);
   border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
-  color: var(--accent);
-  font: 700 10.5px/1 var(--font-mono);
+  color: var(--accent-text);
+  font: 700 11px/1 var(--font-mono);
   letter-spacing: .08em;
   text-shadow: none;
 }
@@ -479,7 +485,7 @@ h1 small {
   text-transform: uppercase;
   color: var(--accent);
 }
-.pop-head h3 {
+.pop-head h2 {
   margin: 4px 0 0;
   font: 800 20px/1.05 var(--font-hero);
   letter-spacing: -.02em;
@@ -1397,15 +1403,15 @@ kbd {
   position: absolute;
   left: 0;
   top: 0;
-  width: 20px;
-  height: 20px;
-  margin: -10px 0 0 -10px;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
   border-radius: 50%;
   border: 1.5px solid var(--pin-ink);
   padding: 0;
   background: var(--pin-bg);
   color: var(--pin-ink);
-  font: 700 11px/1 var(--font-display);
+  font: 700 11.5px/1 var(--font-display);
   font-variant-numeric: tabular-nums;
   pointer-events: auto;
   cursor: pointer;
@@ -1413,6 +1419,7 @@ kbd {
   transition: opacity .2s, background-color .15s, scale .2s var(--spring), box-shadow .18s;
   will-change: transform;
 }
+.pin::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; }   /* 34px hit area */
 .pin:hover {
   scale: 1.24;
   box-shadow: 0 0 0 4px var(--accent-soft);
