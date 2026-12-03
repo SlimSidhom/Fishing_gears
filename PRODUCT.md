@@ -25,7 +25,7 @@ Grounded in the real reel, not a generic one: geometry, ratios and ratings come 
 ## Operating Context
 
 - Used on desktop and on phones, including at the water's edge.
-- Served as a static site: Cloudflare Workers (https://emeraldas-air.slimsidhom.workers.dev/, auto-deployed from `main`) with a GitHub Pages mirror.
+- Served as a static site: Cloudflare Workers (https://fishing-experiences-3d.slimsidhom.workers.dev/, auto-deployed from `main`) with a GitHub Pages mirror.
 - Visitors compare what they see with the official exploded parts diagram, the manufacturer's spec pages and their own reel in hand.
 
 ## Capabilities and Constraints
