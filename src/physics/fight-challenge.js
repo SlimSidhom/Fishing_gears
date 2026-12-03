@@ -37,6 +37,20 @@ export const SPECIES_LIMITS = Object.freeze({
     restDurationS: 3.4,
     telegraphDurationS: 0.75,
   }),
+  yellowfin: Object.freeze({
+    safeDragMaxKgf: 14.5,
+    lockedPullMinKgf: 9.5,
+    pushThresholdKgf: 5.8,
+    restDurationS: 3.6,
+    telegraphDurationS: 0.8,
+  }),
+  bluefin: Object.freeze({
+    safeDragMaxKgf: 24.5,
+    lockedPullMinKgf: 16.5,
+    pushThresholdKgf: 9.8,
+    restDurationS: 3.3,
+    telegraphDurationS: 0.8,
+  }),
 });
 
 export function getSpeciesLimits(species) {

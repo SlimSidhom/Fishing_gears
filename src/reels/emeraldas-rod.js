@@ -994,9 +994,16 @@ function buildGuideMesh(spec, materials) {
  *
  * @param {THREE.Object3D} root
  */
-export function createEmeraldasRod(root) {
+export function createEmeraldasRod(root, opts = {}) {
+  const isTunaRod = opts && opts.style === 'tuna-casting';
+  const originX = Number.isFinite(opts && opts.originX) ? opts.originX : ROD_ORIGIN_X;
+  const originY = Number.isFinite(opts && opts.originY) ? opts.originY : ROD_ORIGIN_Y;
+  const lengthCm = Number.isFinite(opts && opts.lengthCm) ? opts.lengthCm : (isTunaRod ? 92 : ROD_LENGTH_CM);
+  const loadScaleKgf = Number.isFinite(opts && opts.loadScaleKgf) ? opts.loadScaleKgf : (isTunaRod ? 13.5 : undefined);
+  const blankScale = isTunaRod ? 1.38 : 1.0;
+
   const rodGroup = new T.Group();
-  rodGroup.name = 'emeraldasRod83ML';
+  rodGroup.name = isTunaRod ? 'oceaPluggerS82XH' : 'emeraldasRod83ML';
   rodGroup.visible = false;
   root.add(rodGroup);
 
@@ -1034,27 +1041,27 @@ export function createEmeraldasRod(root) {
       side: T.DoubleSide,
     }),
     blankCarbonMat: new T.MeshPhysicalMaterial({
-      color: 0xffffff,
+      color: isTunaRod ? 0x1c3154 : 0xffffff,
       map: x45.map,
       bumpMap: x45.bumpMap,
       bumpScale: 0.009,
-      metalness: 0.24,
-      roughness: 0.46,
-      clearcoat: 0.28,
-      clearcoatRoughness: 0.34,
+      metalness: isTunaRod ? 0.56 : 0.24,
+      roughness: isTunaRod ? 0.34 : 0.46,
+      clearcoat: isTunaRod ? 0.62 : 0.28,
+      clearcoatRoughness: 0.26,
       side: T.DoubleSide,
     }),
     cartoucheMat: new T.MeshPhysicalMaterial({
-      color: 0xffffff,
-      map: getCartoucheDecalTex(),
-      metalness: 0.22,
-      roughness: 0.36,
+      color: isTunaRod ? 0x192a47 : 0xffffff,
+      map: isTunaRod ? null : getCartoucheDecalTex(),
+      metalness: isTunaRod ? 0.72 : 0.22,
+      roughness: isTunaRod ? 0.28 : 0.36,
       clearcoat: 0.62,
       clearcoatRoughness: 0.18,
       side: T.DoubleSide,
     }),
     pianoBlackMat: new T.MeshPhysicalMaterial({
-      color: 0x101318,
+      color: isTunaRod ? 0x0e192c : 0x101318,
       metalness: 0.24,
       roughness: 0.14,
       clearcoat: 1.0,
@@ -1062,7 +1069,7 @@ export function createEmeraldasRod(root) {
       side: T.DoubleSide,
     }),
     epoxyBlackMat: new T.MeshPhysicalMaterial({
-      color: 0x0d1014,
+      color: isTunaRod ? 0x101c30 : 0x0d1014,
       metalness: 0.18,
       roughness: 0.12,
       clearcoat: 1.0,
@@ -1070,20 +1077,20 @@ export function createEmeraldasRod(root) {
       side: T.DoubleSide,
     }),
     emeraldMetalMat: new T.MeshPhysicalMaterial({
-      color: 0x00a896,
-      emissive: 0x002420,
-      emissiveIntensity: 0.22,
-      metalness: 0.90,
+      color: isTunaRod ? 0xdcb760 : 0x00a896,
+      emissive: isTunaRod ? 0x3b2c0a : 0x002420,
+      emissiveIntensity: 0.24,
+      metalness: 0.92,
       roughness: 0.18,
       clearcoat: 0.85,
       clearcoatRoughness: 0.10,
       side: T.DoubleSide,
     }),
     emeraldGlowMat: new T.MeshPhysicalMaterial({
-      color: 0x00baa6,
-      emissive: 0x003a34,
-      emissiveIntensity: 0.38,
-      metalness: 0.92,
+      color: isTunaRod ? 0xf2d488 : 0x00baa6,
+      emissive: isTunaRod ? 0x543c0c : 0x003a34,
+      emissiveIntensity: 0.36,
+      metalness: 0.94,
       roughness: 0.15,
       clearcoat: 0.95,
       clearcoatRoughness: 0.08,
@@ -1131,8 +1138,12 @@ export function createEmeraldasRod(root) {
     }),
   };
 
-  // 1. Rigid butt grip, split grip, palm grip, AIR SENSOR SEAT, and skeletonized front-locking nut
+  // 1. Rigid butt grip, split grip, palm grip, reel seat, and front-locking nut
   const handleSeat = buildHandleAndSeat(materials);
+  if (isTunaRod) {
+    handleSeat.position.set(originX - ROD_ORIGIN_X, originY - ROD_ORIGIN_Y, 0);
+    handleSeat.scale.set(1.16, 1.24, 1.24);
+  }
   rodGroup.add(handleSeat);
 
   // 2. Dynamic flexible blank mesh (u in [0, 1], x = 8.0 -> 82.0 when straight)
@@ -1176,7 +1187,7 @@ export function createEmeraldasRod(root) {
 
   const blankRadii = new Float32Array(BLANK_SEGMENTS + 1);
   for (let i = 0; i <= BLANK_SEGMENTS; i++) {
-    blankRadii[i] = blankRadiusAt(i / BLANK_SEGMENTS);
+    blankRadii[i] = blankRadiusAt(i / BLANK_SEGMENTS) * blankScale;
   }
 
   const cartoucheUs = new Float32Array(CARTOUCHE_SEGMENTS + 1);
@@ -1184,16 +1195,17 @@ export function createEmeraldasRod(root) {
   for (let i = 0; i <= CARTOUCHE_SEGMENTS; i++) {
     const u = CARTOUCHE_U0 + (i / CARTOUCHE_SEGMENTS) * (CARTOUCHE_U1 - CARTOUCHE_U0);
     cartoucheUs[i] = u;
-    cartoucheRadii[i] = blankRadiusAt(u) + 0.007;
+    cartoucheRadii[i] = blankRadiusAt(u) * blankScale + 0.007;
   }
 
   const curveBuf = computeRodCurve({
     pullKgf: 0,
     lateralPull: 0,
     segments: BLANK_SEGMENTS,
-    lengthCm: ROD_LENGTH_CM,
-    originX: ROD_ORIGIN_X,
-    originY: ROD_ORIGIN_Y,
+    lengthCm,
+    originX,
+    originY,
+    loadScaleKgf,
   });
   const sampleBuf = { x: 0, y: 0, z: 0, tx: 1, ty: 0, tz: 0, nx: 0, ny: -1, nz: 0 };
   const dynState = { load: 0, vel: 0 };
@@ -1201,9 +1213,10 @@ export function createEmeraldasRod(root) {
     pullKgf: 0,
     lateralPull: 0,
     segments: BLANK_SEGMENTS,
-    lengthCm: ROD_LENGTH_CM,
-    originX: ROD_ORIGIN_X,
-    originY: ROD_ORIGIN_Y,
+    lengthCm,
+    originX,
+    originY,
+    loadScaleKgf,
     out: curveBuf,
   };
 

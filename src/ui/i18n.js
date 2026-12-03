@@ -28,11 +28,15 @@ export const FISH_I18N = Object.freeze({
     squid: 'Squid',
     bigsquid: 'Big squid',
     bass: 'Sea bass',
+    yellowfin: 'Yellowfin tuna',
+    bluefin: 'Bluefin tuna',
   }),
   fr: Object.freeze({
     squid: 'Calamar',
     bigsquid: 'Gros calamar',
     bass: 'Bar',
+    yellowfin: 'Thon albacore',
+    bluefin: 'Thon rouge géant',
   }),
 });
 
@@ -71,6 +75,10 @@ export const BADGES_I18N = Object.freeze({
       title: 'Pump Master',
       desc: 'Land a catch using at least two clean Lift → Drop & Reel pumps.',
     }),
+    'tuna-slayer': Object.freeze({
+      title: 'Offshore Tuna Slayer',
+      desc: 'Cast a topwater popper and land a Yellowfin or Bluefin Tuna on the Stella SW 20000PG.',
+    }),
   }),
   fr: Object.freeze({
     'first-cast': Object.freeze({
@@ -100,6 +108,10 @@ export const BADGES_I18N = Object.freeze({
     'pump-master': Object.freeze({
       title: 'Maître du pompage',
       desc: 'Ramenez une prise grâce à au moins deux pompages propres (lever → baisser et mouliner).',
+    }),
+    'tuna-slayer': Object.freeze({
+      title: 'Chasseur de thon',
+      desc: 'Lancez un popper de surface et ramenez un thon albacore ou un thon rouge au Stella SW 20000PG.',
     }),
   }),
 });
@@ -379,6 +391,44 @@ export const STRINGS = Object.freeze({
     overlayRetry: 'Try again',
     overlayFightAgain: 'Fight again',
     overlayInspect: 'Inspect 3D',
+
+    // Multi-reel selector & Shimano Stella SW 20000PG (2026) Tuna Casting
+    selectorHeading: 'Choose your reel',
+    selectorLead: 'Select a spinning reel to inspect its 3D internals and launch its dedicated drag & fighting simulation.',
+    selectorEgingDesc: 'Coastal Eging · Finesse ATD Type-L drag tuned for squid, big squid & sea bass.',
+    selectorTunaDesc: 'Offshore Tuna Casting · 30 kgf XX-Tough Drag & HeatSink Spool built for topwater poppers, yellowfin & giant bluefin.',
+    selectorLineCap: 'PE capacity',
+    selectorPairedRod: 'Paired rod',
+    selectorInspect3D: 'Inspect 3D Reel',
+    selectorStartEging: 'Launch Eging Demo',
+    selectorStartTuna: 'Launch Tuna Casting',
+    selectorCloseAria: 'Return to active reel',
+    btnReels: 'Reels',
+    btnReelsTitle: 'Switch between Emeraldas Air and Stella SW 20000PG',
+    pageTitleStella: 'Stella SW 20000PG — Interactive 3D Reel Lab',
+    eyebrowBrandStella: 'Shimano · Offshore Casting Reel',
+    eyebrowTechStella: 'XX-Tough · HeatSink',
+    heroSubtitleStella: 'SW 20000PG · 2026 SW-D · interactive 3D teardown',
+    disclaimerNoteStella: 'Shimano 2026 Stella SW 20000PG ratings appear above. The model groups parts for teaching and uses estimated dimensions and motion.',
+    dockHagane: 'Hagane Body',
+    btnDragTuna: 'Tuna casting',
+    exploreLeadStella: '{count} offshore heavy-duty parts in true 1:1 scale — click any component or use the parts list to explore.',
+    exploreControlsStella: 'Drag the handle to crank the 4.4 : 1 Power Gear, turn on X-ray or Cut to inspect the Hagane drivetrain, or launch Tuna Casting to fire a topwater popper and battle a 3D Yellowfin or Bluefin Tuna.',
+    exploreHintStella: 'Use Strip down to disassemble all 11 offshore assemblies, or open Reels in the top bar anytime to switch back to the Daiwa Emeraldas Air.',
+    stripIntroLeadStella: '11 steps from the oversized XX-Tough drag knob down to the InfinityDrive pinion and Hagane drive gear.',
+    stripDiagramStella: 'Follow the 2026 Shimano Stella SW 20000PG (SW-D) offshore architecture step by step, from the HeatSink AR-C spool to the IPX8 Hagane body.',
+    dragKickerTuna: 'Offshore topwater casting',
+    dragTitleTuna: 'Tuna Casting & XX-Tough Drag',
+    dragLeadTuna: 'Cast a heavy topwater popper up to 120 m, trigger a pelagic surface blowup, and tame 15–26 kgf tuna runs on the 30 kgf XX-Tough Drag.',
+    dragCastDistance: 'Cast distance',
+    dragCastPopper: 'Cast popper & strike',
+    dragCastingNow: 'Popper in flight…',
+    hudCastingPopper: 'POPPER CAST OUT — WORKING THE SURFACE…',
+    hudTunaBlowup: 'SURFACE BLOWUP! TUNA ON — HOLD ON!',
+    hudHoldDragStella: 'Tuna surging — let XX-Tough drag work',
+    failDragTightTuna: 'Drag set too strong — the PE 10 leader parted or pulled the treble hooks under the tuna’s blistering run!',
+    tipDragTightTuna: 'Tip: Set XX-Tough Drag around 10–14 kgf for Yellowfin or 14–22 kgf for Giant Bluefin so the HeatSink spool can slip cleanly.',
+    overlayWonReasonTuna: 'You tamed the {species} and brought it alongside the Shimano Ocea Plugger S82XH!',
   }),
 
   fr: Object.freeze({
@@ -655,6 +705,44 @@ export const STRINGS = Object.freeze({
     overlayRetry: 'Réessayer',
     overlayFightAgain: 'Nouveau combat',
     overlayInspect: 'Observer en 3D',
+
+    // Multi-reel selector & Shimano Stella SW 20000PG (2026) Tuna Casting
+    selectorHeading: 'Choisissez votre moulinet',
+    selectorLead: 'Sélectionnez un moulinet spinning pour explorer sa mécanique 3D et lancer sa simulation de frein et de combat dédiée.',
+    selectorEgingDesc: 'Eging côtier · Frein fin ATD Type-L calibré pour le calamar, le gros calamar et le bar.',
+    selectorTunaDesc: 'Lancer au thon hauturier · Frein XX-Tough 30 kgf & bobine HeatSink conçus pour les poppers de surface, albacore et thon rouge géant.',
+    selectorLineCap: 'Capacité PE',
+    selectorPairedRod: 'Canne associée',
+    selectorInspect3D: 'Explorer en 3D',
+    selectorStartEging: 'Démo Eging',
+    selectorStartTuna: 'Lancer au Thon',
+    selectorCloseAria: 'Revenir au moulinet actif',
+    btnReels: 'Moulinets',
+    btnReelsTitle: 'Basculer entre Emeraldas Air et Stella SW 20000PG',
+    pageTitleStella: 'Stella SW 20000PG — Atelier 3D interactif',
+    eyebrowBrandStella: 'Shimano · Lancer hauturier',
+    eyebrowTechStella: 'XX-Tough · HeatSink',
+    heroSubtitleStella: 'SW 20000PG · 2026 SW-D · éclaté 3D interactif',
+    disclaimerNoteStella: 'Caractéristiques Shimano Stella SW 20000PG 2026 affichées ci-dessus. Le modèle regroupe les pièces à des fins pédagogiques.',
+    dockHagane: 'Bâti Hagane',
+    btnDragTuna: 'Lancer thon',
+    exploreLeadStella: '{count} pièces hauturières à l’échelle 1:1 — cliquez sur un composant ou utilisez la liste pour explorer.',
+    exploreControlsStella: 'Faites tourner la manivelle du ratio 4,4 : 1 Power Gear, activez Rayons X ou Coupe pour inspecter le bâti Hagane, ou lancez le mode Lancer thon pour propulser un popper et combattre un thon albacore ou un thon rouge géant en 3D.',
+    exploreHintStella: 'Utilisez Démonter pour parcourir les 11 étapes hauturières, ou cliquez sur Moulinets en haut pour revenir au Daiwa Emeraldas Air.',
+    stripIntroLeadStella: '11 étapes, du bouton de frein XX-Tough surdimensionné jusqu’au pignon InfinityDrive et à la roue de commande Hagane.',
+    stripDiagramStella: 'Suivez étape par étape l’architecture hauturière du Shimano Stella SW 20000PG (2026 SW-D), de la bobine HeatSink AR-C au bâti étanche IPX8 Hagane.',
+    dragKickerTuna: 'Lancer de surface hauturier',
+    dragTitleTuna: 'Lancer au Thon & Frein XX-Tough',
+    dragLeadTuna: 'Propulsez un popper de surface jusqu’à 120 m, déclenchez une attaque explosive et maîtrisez des rushs de 15 à 26 kgf sur le frein XX-Tough 30 kgf.',
+    dragCastDistance: 'Distance de lancer',
+    dragCastPopper: 'Lancer le popper',
+    dragCastingNow: 'Popper en vol…',
+    hudCastingPopper: 'POPPER LANCÉ — ANIMATION EN SURFACE…',
+    hudTunaBlowup: 'EXPLOSION EN SURFACE ! THON FERRÉ !',
+    hudHoldDragStella: 'Rush du thon — laissez travailler le frein XX-Tough',
+    failDragTightTuna: 'Frein trop serré — le bas de ligne PE 10 a cédé ou les triples se sont ouverts sous le rush fulgurant du thon !',
+    tipDragTightTuna: 'Conseil : Réglez le frein XX-Tough entre 10 et 14 kgf pour l’albacore ou 14–22 kgf pour le thon rouge géant afin de laisser glisser la bobine HeatSink.',
+    overlayWonReasonTuna: 'Vous avez maîtrisé ce {species} et l’avez ramené le long de la Shimano Ocea Plugger S82XH !',
   }),
 });
 
@@ -1135,7 +1223,7 @@ export function createI18n(initialLang = 'en') {
     return entry ? { title: entry.title, desc: entry.desc } : { title: String(badgeId || ''), desc: '' };
   }
 
-  function partCopy(id, enInfo) {
+  function partCopy(id, enInfo, reelId = 'emeraldas-air') {
     const enFacts = Array.isArray(enInfo?.facts) ? enInfo.facts : [];
     if (lang !== 'fr') {
       return {
@@ -1145,8 +1233,16 @@ export function createI18n(initialLang = 'en') {
       };
     }
 
-    const fr = PARTS_I18N.fr[id];
     const approxLabel = STRINGS.fr.approxSizeLabel;
+    if (reelId && reelId !== 'emeraldas-air') {
+      return {
+        name: enInfo?.name ?? '',
+        text: enInfo?.text ?? '',
+        facts: enFacts.map(([k, v]) => [k === 'Approx. size' ? approxLabel : k, v]),
+      };
+    }
+
+    const fr = PARTS_I18N.fr[id];
     if (!fr) {
       return {
         name: enInfo?.name ?? '',
@@ -1171,8 +1267,8 @@ export function createI18n(initialLang = 'en') {
     };
   }
 
-  function stripStepCopy(index, enStep) {
-    if (lang === 'fr') {
+  function stripStepCopy(index, enStep, reelId = 'emeraldas-air') {
+    if (lang === 'fr' && (!reelId || reelId === 'emeraldas-air')) {
       const fr = STRIP_STEPS_I18N.fr[index];
       if (fr) return { t: fr.t, d: fr.d };
     }

@@ -152,11 +152,13 @@ export function computeRodCurve(params = {}) {
   const lengthCm = Math.max(1e-3, finiteOr(params.lengthCm, ROD_LENGTH_CM));
   const originX = finiteOr(params.originX, ROD_ORIGIN_X);
   const originY = finiteOr(params.originY, ROD_ORIGIN_Y);
+  const loadScale = Math.max(0.2, finiteOr(params.loadScaleKgf, LOAD_SCALE_KGF));
+  const paraShift = Math.max(0.2, finiteOr(params.paraShiftKgf, PARA_SHIFT_KGF * (loadScale / LOAD_SCALE_KGF)));
   const out = params.out || null;
 
-  const thetaTipDeg = REST_DROOP_DEG + (2 / Math.PI) * TIP_SPAN_DEG * Math.atan(pullKgf / LOAD_SCALE_KGF);
+  const thetaTipDeg = REST_DROOP_DEG + (2 / Math.PI) * TIP_SPAN_DEG * Math.atan(pullKgf / loadScale);
   const thetaTipRad = thetaTipDeg * DEG_TO_RAD;
-  const paraMix = Math.tanh(pullKgf / PARA_SHIFT_KGF);
+  const paraMix = Math.tanh(pullKgf / paraShift);
   // Subtle lateral sweep along the supple tip (active across light and heavy loads).
   const yawTipRad = lateralPull * (0.15 + 0.13 * Math.tanh(pullKgf / 2.2));
 
