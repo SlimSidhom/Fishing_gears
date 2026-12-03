@@ -2,7 +2,7 @@ import { defineConfig } from "cf/config";
 
 export default defineConfig({
   worker: {
-    name: "emeraldas-air",
+    name: "fishing-experiences-3d",
     compatibilityDate: "2026-11-30",
     workersDev: true,
     assets: {
