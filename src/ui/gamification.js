@@ -51,8 +51,8 @@ export const BADGES = Object.freeze([
   Object.freeze({
     id: 'tuna-slayer',
     icon: '🏆',
-    title: 'Bluefin Tamer',
-    desc: 'Cast a topwater popper and land a Yellowfin or Bluefin Tuna on the Stella SW 20000PG.',
+    title: 'Red Tuna Slayer',
+    desc: 'Cast a topwater popper and land a 40, 80, or 120 kg Red Tuna on the Stella SW 14000XG.',
   }),
 ]);
 
@@ -68,7 +68,7 @@ function isSquidSpecies(species) {
 }
 
 function isTunaSpecies(species) {
-  return species === 'yellowfin' || species === 'bluefin';
+  return species === 'tuna40' || species === 'tuna80' || species === 'tuna120';
 }
 
 /**

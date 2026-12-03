@@ -15,6 +15,10 @@ export const LANDED_DIST_M = 0.5;
 // Human-reaction grace window (s) at the start of a surge so releasing Reel promptly never feels cheap
 export const SURGE_REACTION_GRACE_S = 0.22;
 
+export function isTunaSpecies(species) {
+  return species === 'tuna40' || species === 'tuna80' || species === 'tuna120';
+}
+
 export const SPECIES_LIMITS = Object.freeze({
   squid: Object.freeze({
     safeDragMaxKgf: 1.15,
@@ -37,19 +41,47 @@ export const SPECIES_LIMITS = Object.freeze({
     restDurationS: 3.4,
     telegraphDurationS: 0.75,
   }),
-  yellowfin: Object.freeze({
-    safeDragMaxKgf: 14.5,
-    lockedPullMinKgf: 9.5,
-    pushThresholdKgf: 5.8,
+  tuna40: Object.freeze({
+    safeDragMaxKgf: 15.5,
+    lockedPullMinKgf: 10.5,
+    pushThresholdKgf: 6.2,
     restDurationS: 3.6,
-    telegraphDurationS: 0.8,
+    telegraphDurationS: 0.85,
+    maxRuns: 2,
+    maxCircleRushes: 2,
+    circleRushIntervalS: 5.0,
+    diveDepthM: 28,
+    circlePullKgf: 4.8,
+    circleOmega: 1.35,
+    staminaPerRun: 48,
   }),
-  bluefin: Object.freeze({
-    safeDragMaxKgf: 24.5,
-    lockedPullMinKgf: 16.5,
+  tuna80: Object.freeze({
+    safeDragMaxKgf: 20.5,
+    lockedPullMinKgf: 14.0,
+    pushThresholdKgf: 8.0,
+    restDurationS: 3.4,
+    telegraphDurationS: 0.85,
+    maxRuns: 3,
+    maxCircleRushes: 3,
+    circleRushIntervalS: 4.6,
+    diveDepthM: 44,
+    circlePullKgf: 7.4,
+    circleOmega: 1.05,
+    staminaPerRun: 34,
+  }),
+  tuna120: Object.freeze({
+    safeDragMaxKgf: 24.0,
+    lockedPullMinKgf: 17.5,
     pushThresholdKgf: 9.8,
-    restDurationS: 3.3,
-    telegraphDurationS: 0.8,
+    restDurationS: 3.2,
+    telegraphDurationS: 0.85,
+    maxRuns: 3,
+    maxCircleRushes: 3,
+    circleRushIntervalS: 4.3,
+    diveDepthM: 60,
+    circlePullKgf: 10.2,
+    circleOmega: 0.85,
+    staminaPerRun: 33,
   }),
 });
 
@@ -62,11 +94,11 @@ export function getSpeciesLimits(species) {
  */
 export function createFightChallenge() {
   return {
-    phase: 'idle',          // 'idle' | 'surge' | 'rest' | 'telegraph' | 'won' | 'escaped'
+    phase: 'idle',          // 'idle' | 'surge' | 'rest' | 'telegraph' | 'circling' | 'won' | 'escaped'
     active: false,          // true once a live fight has started until won/escaped/reset
     stress: 0,              // 0..100 (% line / hook danger)
     stressRate: 0,          // %/s instantaneous change
-    warningCode: null,      // null | 'stop-reeling' | 'drag-tight' | 'high-stick' | 'raise-rod' | 'slack-line' | 'low-spool' | 'telegraph' | 'reel-now' | 'hold-drag'
+    warningCode: null,      // null | 'stop-reeling' | 'drag-tight' | 'high-stick' | 'raise-rod' | 'slack-line' | 'low-spool' | 'telegraph' | 'reel-now' | 'hold-drag' | 'tuna-horizontal' | 'tuna-dive' | 'tuna-circling'
     outcome: null,          // null | 'won' | 'escaped'
     failReason: null,       // null | 'drag-too-strong' | 'reeled-against-push' | 'high-stick' | 'rod-too-low' | 'slack-line' | 'spooled'
     phaseTimer: 0,          // seconds elapsed in current rest / telegraph phase
@@ -79,6 +111,15 @@ export function createFightChallenge() {
     maxDistM: 0,            // farthest distance reached across the entire fight
     escapeElapsed: 0,       // seconds elapsed since escape triggered (for 3D escape & slow-mo)
     lastReasonHint: null,   // dominant active danger source
+    // Authentic multi-phase Red Tuna fight telemetry
+    tunaMode: null,         // null | 'horizontal' | 'dive' | 'circling' | 'circle-rush'
+    tunaRunIndex: 0,        // violent bursts launched (1 = horizontal, 2 = vertical dive, 3 = power run)
+    tunaCircleRushes: 0,    // lower-intensity desperation rushes launched while circling under the rod
+    tunaRushScale: 1.0,     // pull intensity multiplier for current surge (1.0/0.92/0.80 main, 0.56->0.48->0.40 boatside)
+    tunaStamina: 100,       // 0..100 % remaining burst stamina
+    tunaDepthM: 2.5,        // live vertical depth in metres
+    tunaCirclePhase: 0,     // radians for boatside death-circle orbit
+    tunaExhausted: false,   // true once 2-3 violent runs spend burst stamina -> death-circles below boat
   };
 }
 
@@ -103,13 +144,21 @@ export function resetFightChallenge(ch, startDistM = 10) {
   ch.maxDistM = Math.max(0, Number(startDistM) || 0);
   ch.escapeElapsed = 0;
   ch.lastReasonHint = null;
+  ch.tunaMode = null;
+  ch.tunaRunIndex = 0;
+  ch.tunaCircleRushes = 0;
+  ch.tunaRushScale = 1.0;
+  ch.tunaStamina = 100;
+  ch.tunaDepthM = 2.5;
+  ch.tunaCirclePhase = 0;
+  ch.tunaExhausted = false;
   return ch;
 }
 
 /**
  * Starts (or immediately advances into) a surge round without resetting fish distance.
  */
-export function beginFightSurge(ch, currentDistM = 10) {
+export function beginFightSurge(ch, currentDistM = 10, species = null) {
   if (ch.outcome) {
     resetFightChallenge(ch, currentDistM);
   }
@@ -119,14 +168,40 @@ export function beginFightSurge(ch, currentDistM = 10) {
   ch.surgeElapsed = 0;
   ch.surgeCount += 1;
   ch.maxDistM = Math.max(ch.maxDistM, Math.max(0, Number(currentDistM) || 0));
+  if (isTunaSpecies(species)) {
+    if (ch.tunaExhausted) {
+      ch.tunaCircleRushes += 1;
+      ch.tunaMode = 'circle-rush';
+      ch.tunaRushScale = Math.max(0.38, 0.56 - (ch.tunaCircleRushes - 1) * 0.08);
+    } else {
+      ch.tunaRunIndex += 1;
+      // Alternate violent runs: Run 1 = horizontal surface bolt, Run 2 = vertical sounding dive, Run 3 = power horizontal/diagonal run
+      ch.tunaMode = ch.tunaRunIndex % 2 === 1 ? 'horizontal' : 'dive';
+      ch.tunaRushScale = ch.tunaRunIndex <= 1 ? 1.0 : ch.tunaRunIndex === 2 ? 0.92 : 0.80;
+    }
+  } else {
+    ch.tunaRushScale = 1.0;
+  }
   return ch;
 }
 
 /**
- * Transitions from a completed surge into the calm reeling rest window.
+ * Transitions from a completed surge into either a calm rest window OR exhausted boatside death-circles for Red Tuna.
  */
-export function enterFightRest(ch) {
+export function enterFightRest(ch, species = null) {
   if (ch.outcome) return ch;
+  if (isTunaSpecies(species)) {
+    const limits = getSpeciesLimits(species);
+    ch.tunaStamina = Math.max(0, ch.tunaStamina - (limits.staminaPerRun || 34));
+    if (ch.tunaRunIndex >= (limits.maxRuns || 3) || ch.tunaStamina <= 16) {
+      ch.tunaExhausted = true;
+      ch.tunaMode = 'circling';
+      ch.phase = 'circling';
+      ch.phaseTimer = 0;
+      ch.warningCode = 'tuna-circling';
+      return ch;
+    }
+  }
   ch.phase = 'rest';
   ch.phaseTimer = 0;
   ch.warningCode = 'reel-now';
@@ -322,14 +397,64 @@ export function stepFightChallenge(ch, input, dt) {
     return result;
   }
 
-  // 5. Phase progression for continuous active fight (rest -> telegraph -> next surge)
+  // 5. Phase progression for continuous active fight (rest -> telegraph -> next surge, or exhausted boatside death-circles with few lower-intensity rushes!)
+  const isTuna = isTunaSpecies(input.species);
+  if (ch.active && isTuna) {
+    const diveTarget = limits.diveDepthM || 40;
+    if (running) {
+      const isCircleRush = ch.tunaMode === 'circle-rush';
+      ch.tunaStamina = Math.max(0, ch.tunaStamina - safeDt * (isCircleRush ? 1.5 : 2.2));
+      const targetDepth = ch.tunaMode === 'dive'
+        ? diveTarget
+        : isCircleRush
+          ? Math.min(diveTarget * 0.78, Math.max(ch.tunaDepthM, fishDist * 0.80) + 9.0)
+          : Math.min(12.0, 5.5 + ch.surgeElapsed * 1.1);
+      const rate = ch.tunaMode === 'dive' ? 0.95 : isCircleRush ? 1.15 : 0.65;
+      ch.tunaDepthM += (targetDepth - ch.tunaDepthM) * (1 - Math.exp(-safeDt * rate));
+    } else if (ch.phase === 'circling') {
+      ch.tunaMode = 'circling';
+      ch.tunaStamina = Math.max(0, ch.tunaStamina - safeDt * (reeling ? 3.5 : 1.2));
+      ch.tunaCirclePhase += safeDt * (limits.circleOmega || 1.05);
+      // As angler pumps & reels fish closer, the circling bluefin spirals upward toward boatside!
+      const spiralDepth = Math.min(diveTarget * 0.85, Math.max(1.2, fishDist * 0.72));
+      ch.tunaDepthM += (spiralDepth - ch.tunaDepthM) * (1 - Math.exp(-safeDt * 1.4));
+    } else if (ch.phase === 'telegraph' && ch.tunaExhausted) {
+      // Brief slow coil under the rod right before a shorter boatside desperation rush
+      ch.tunaMode = 'circling';
+      ch.tunaCirclePhase += safeDt * (limits.circleOmega || 1.05) * 0.55;
+    } else {
+      // Rest / telegraph: gradual upward lift while pumping/reeling
+      const liftDepth = Math.max(2.5, Math.min(ch.tunaDepthM, fishDist * 0.85));
+      ch.tunaDepthM += (liftDepth - ch.tunaDepthM) * (1 - Math.exp(-safeDt * (reeling ? 0.9 : 0.25)));
+    }
+  }
+
   if (ch.active && !running) {
     if (ch.phase === 'rest') {
       ch.phaseTimer += safeDt;
       if (ch.phaseTimer >= limits.restDurationS) {
-        ch.phase = 'telegraph';
-        ch.phaseTimer = 0;
-        result.justEnteredTelegraph = true;
+        if (isTuna && (ch.tunaRunIndex >= (limits.maxRuns || 3) || ch.tunaStamina <= 16)) {
+          ch.tunaExhausted = true;
+          ch.tunaMode = 'circling';
+          ch.phase = 'circling';
+          ch.phaseTimer = 0;
+        } else {
+          ch.phase = 'telegraph';
+          ch.phaseTimer = 0;
+          result.justEnteredTelegraph = true;
+        }
+      }
+    } else if (ch.phase === 'circling' && isTuna) {
+      // Even while exhausted & circling under the rod, the tuna still makes 2-3 shorter, lower-intensity desperation rushes!
+      const maxCircleRushes = limits.maxCircleRushes ?? 2;
+      const circleRushIntervalS = limits.circleRushIntervalS ?? 4.8;
+      if (ch.tunaCircleRushes < maxCircleRushes && fishDist > LANDED_DIST_M + 0.8) {
+        ch.phaseTimer += safeDt;
+        if (ch.phaseTimer >= circleRushIntervalS) {
+          ch.phase = 'telegraph';
+          ch.phaseTimer = 0;
+          result.justEnteredTelegraph = true;
+        }
       }
     } else if (ch.phase === 'telegraph') {
       ch.phaseTimer += safeDt;
@@ -338,6 +463,17 @@ export function stepFightChallenge(ch, input, dt) {
         ch.phaseTimer = 0;
         ch.surgeElapsed = 0;
         ch.surgeCount += 1;
+        if (isTuna) {
+          if (ch.tunaExhausted) {
+            ch.tunaCircleRushes += 1;
+            ch.tunaMode = 'circle-rush';
+            ch.tunaRushScale = Math.max(0.38, 0.56 - (ch.tunaCircleRushes - 1) * 0.08);
+          } else {
+            ch.tunaRunIndex += 1;
+            ch.tunaMode = ch.tunaRunIndex % 2 === 1 ? 'horizontal' : 'dive';
+            ch.tunaRushScale = ch.tunaRunIndex <= 1 ? 1.0 : ch.tunaRunIndex === 2 ? 0.92 : 0.80;
+          }
+        }
         result.triggerNextSurge = true;
       }
     }
@@ -358,10 +494,15 @@ export function stepFightChallenge(ch, input, dt) {
     ch.warningCode = 'low-spool';
   } else if (ch.phase === 'telegraph') {
     ch.warningCode = 'telegraph';
+  } else if (ch.phase === 'circling') {
+    ch.warningCode = 'tuna-circling';
   } else if (ch.phase === 'rest') {
     ch.warningCode = 'reel-now';
   } else if (running) {
-    ch.warningCode = 'hold-drag';
+    if (isTuna && ch.tunaMode === 'circle-rush') ch.warningCode = 'tuna-circle-rush';
+    else if (isTuna && ch.tunaMode === 'dive') ch.warningCode = 'tuna-dive';
+    else if (isTuna && ch.tunaMode === 'horizontal') ch.warningCode = 'tuna-horizontal';
+    else ch.warningCode = 'hold-drag';
   } else {
     ch.warningCode = null;
   }

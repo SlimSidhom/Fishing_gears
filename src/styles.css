@@ -176,8 +176,8 @@
   color-scheme: dark;
 }
 
-/* Shimano Stella SW 20000PG (2026 SW-D) — Abyssal Navy & Champagne Gold Theme */
-:root[data-reel="stella-sw-20000"] {
+/* Shimano Stella SW 14000XG (STL-SW14000XG) — Abyssal Navy & Champagne Gold Theme */
+:root[data-reel="stella-sw-14000xg"] {
   --sea-a: #f4f7fc;
   --sea-b: #ccd8ea;
   --sea-aurora: rgba(182, 134, 42, .12);
@@ -201,7 +201,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root[data-reel="stella-sw-20000"]:not([data-theme="light"]) {
+  :root[data-reel="stella-sw-14000xg"]:not([data-theme="light"]) {
     --sea-a: #10203a;
     --sea-b: #040812;
     --sea-aurora: rgba(216, 178, 90, .14);
@@ -232,7 +232,7 @@
   }
 }
 
-:root[data-reel="stella-sw-20000"][data-theme="dark"] {
+:root[data-reel="stella-sw-14000xg"][data-theme="dark"] {
   --sea-a: #10203a;
   --sea-b: #040812;
   --sea-aurora: rgba(216, 178, 90, .14);
@@ -2567,6 +2567,53 @@ kbd {
   .pill-btn { padding: 0 7px; font-size: 11px; }
   .pill-badges .badge-pill { padding: 2px 6px; font-size: 11px; }
 }
+
+/* Live Tuna Multi-Phase Telemetry Strip (Phase · Depth · Stamina) */
+.dg-tuna-telemetry {
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: var(--r-md, 12px);
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--line));
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-subtle));
+  display: grid;
+  grid-template-columns: 1.45fr 0.78fr 0.78fr;
+  gap: 8px;
+  transition: border-color .18s, background-color .18s;
+}
+.dg-tuna-telemetry[data-mode="dive"] {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface-subtle));
+}
+.dg-tuna-telemetry[data-mode="circling"] {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 11%, var(--surface-subtle));
+}
+.dg-tuna-telemetry[data-mode="circle-rush"] {
+  border-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 13%, var(--surface-subtle));
+}
+.dg-tuna-telemetry > div { min-width: 0; }
+.dg-tuna-telemetry span {
+  display: block;
+  font: 700 11px/1.1 var(--font-display);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dg-tuna-telemetry b {
+  display: block;
+  margin-top: 4px;
+  font: 600 13px/1.15 var(--font-mono);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dg-tuna-telemetry[data-mode="dive"] #dg-tuna-phase { color: var(--danger); }
+.dg-tuna-telemetry[data-mode="circling"] #dg-tuna-phase { color: var(--ok); }
+.dg-tuna-telemetry[data-mode="circle-rush"] #dg-tuna-phase { color: var(--warn); }
+.dg-tuna-telemetry[data-mode="horizontal"] #dg-tuna-phase { color: var(--egi-bright); }
 
 /* Topbar Reels Switcher Pill */
 .pill-reels {

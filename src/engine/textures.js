@@ -727,29 +727,29 @@ export function makeRotorDecalTex() {
  * Procedural studio textures for the 2026 Shimano Stella SW 20000PG (SW-D)
  * ========================================================================= */
 
-// 8. Stella SW 20000PG Spool Skirt: Midnight Navy + Champagne Gold ported ovals & XX-Tough HeatSink markings
+// 8. Stella SW 14000XG Tall 19 mm Spool Skirt: Deep Piano Black + Dramatic Sweeping 24K Gold Lancet Blades + STELLA / 14000
 export function makeStellaSpoolSkirtTex() {
   if (cache.stellaSpoolSkirt) return cache.stellaSpoolSkirt;
   const w = 2048;
-  const h = 512;
+  const h = 768;
   const c = makeCanvas(w, h);
   const ctx = c.getContext('2d');
   const rng = mulberry32(202620);
 
-  // Deep abyssal navy metallic base with subtle radial luminance gradient
+  // Deep piano-black anodized aluminum base with subtle radial sheen
   const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0.0, '#1e3254');
-  grad.addColorStop(0.20, '#12213a');
-  grad.addColorStop(0.55, '#0d192d');
-  grad.addColorStop(0.85, '#13233e');
-  grad.addColorStop(1.0, '#1b2f4f');
+  grad.addColorStop(0.0, '#14171e');
+  grad.addColorStop(0.18, '#0b0d12');
+  grad.addColorStop(0.55, '#07090d');
+  grad.addColorStop(0.86, '#0d1016');
+  grad.addColorStop(1.0, '#161a22');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle machined micro-grooves around circumference
-  for (let i = 0; i < 48; i++) {
-    const y = (i / 48) * h;
-    ctx.strokeStyle = `rgba(255,255,255,${0.015 + rng() * 0.02})`;
+  // Subtle circumferential lathe sheen lines
+  for (let i = 0; i < 84; i++) {
+    const y = (i / 84) * h;
+    ctx.strokeStyle = `rgba(255,255,255,${0.008 + rng() * 0.012})`;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, y);
@@ -757,69 +757,141 @@ export function makeStellaSpoolSkirtTex() {
     ctx.stroke();
   }
 
-  // Champagne-gold machined border bands (top near AR-C lip, bottom near HeatSink collar)
+  // Twin bright 24K anodized champagne-gold horizontal trim borders (top & bottom of gloss black skirt)
   const goldGrad = ctx.createLinearGradient(0, 0, w, 0);
-  goldGrad.addColorStop(0, '#c89e46');
-  goldGrad.addColorStop(0.25, '#f0d285');
-  goldGrad.addColorStop(0.5, '#c2963e');
-  goldGrad.addColorStop(0.75, '#f4d990');
-  goldGrad.addColorStop(1, '#c89e46');
+  goldGrad.addColorStop(0.0, '#c09032');
+  goldGrad.addColorStop(0.22, '#f6de94');
+  goldGrad.addColorStop(0.45, '#be8c2e');
+  goldGrad.addColorStop(0.72, '#fae49e');
+  goldGrad.addColorStop(1.0, '#c09032');
 
   ctx.fillStyle = goldGrad;
-  ctx.fillRect(0, 12, w, 26);
-  ctx.fillRect(0, h - 34, w, 22);
-  ctx.fillStyle = 'rgba(220, 183, 96, 0.45)';
-  ctx.fillRect(0, 50, w, 4);
-  ctx.fillRect(0, h - 52, w, 4);
+  ctx.fillRect(0, 0, w, 34);
+  ctx.fillRect(0, h - 36, w, 36);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+  ctx.fillRect(0, 34, w, 5);
+  ctx.fillRect(0, h - 41, w, 5);
 
-  // Ported oval lightning windows with recessed dark interior & chamfered champagne-gold rims
-  const slotCount = 12;
-  for (let i = 0; i < slotCount; i++) {
-    // Skip windows over the main STELLA SW nameplate arcs
-    if (i === 2 || i === 3 || i === 8 || i === 9) continue;
-    const cx = ((i + 0.5) / slotCount) * w;
-    const cy = h * 0.52;
-    const rx = 44;
-    const ry = 104;
+  // Helper: draws one signature sweeping diagonal 24K gold lancet/blade cutout (matching Photos 1, 3, 4, 5)
+  function drawStellaBlade(cx, cy, len, width, angleRad) {
+    const drawAt = (ox) => {
+      ctx.save();
+      ctx.translate(cx + ox, cy);
+      ctx.rotate(angleRad);
+      const hl = len * 0.5;
+      const hw = width * 0.5;
 
-    ctx.save();
-    // Outer champagne-gold chamfer bevel
-    ctx.beginPath();
-    ctx.roundRect(cx - rx - 7, cy - ry - 7, (rx + 7) * 2, (ry + 7) * 2, rx + 7);
-    ctx.fillStyle = goldGrad;
-    ctx.fill();
+      function traceBlade(sx, sy, dx, dy) {
+        const lx = hl * sx;
+        const wy = hw * sy;
+        ctx.beginPath();
+        ctx.moveTo(-lx + dx, dy + wy * 0.12);
+        ctx.bezierCurveTo(
+          -lx * 0.42 + dx, -wy * 1.15 + dy,
+          lx * 0.34 + dx, -wy * 0.92 + dy,
+          lx + dx, dy - wy * 0.08
+        );
+        ctx.bezierCurveTo(
+          lx * 0.38 + dx, wy * 1.08 + dy,
+          -lx * 0.38 + dx, wy * 0.96 + dy,
+          -lx + dx, dy + wy * 0.12
+        );
+        ctx.closePath();
+      }
 
-    // Inner recessed dark machined cavity with subtle silver HeatSink glint
-    ctx.beginPath();
-    ctx.roundRect(cx - rx, cy - ry, rx * 2, ry * 2, rx);
-    const holeGrad = ctx.createLinearGradient(cx - rx, cy - ry, cx + rx, cy + ry);
-    holeGrad.addColorStop(0, '#05080f');
-    holeGrad.addColorStop(0.6, '#141a24');
-    holeGrad.addColorStop(1, '#2a3342');
-    ctx.fillStyle = holeGrad;
-    ctx.fill();
-    ctx.restore();
+      // 2-facet CNC machined champagne-gold chamfer bevel
+      const bevelGrad = ctx.createLinearGradient(-hl, -hw, hl, hw);
+      bevelGrad.addColorStop(0.0, '#9e6f1e');
+      bevelGrad.addColorStop(0.25, '#fae49e');
+      bevelGrad.addColorStop(0.55, '#d6a43e');
+      bevelGrad.addColorStop(0.82, '#f8e096');
+      bevelGrad.addColorStop(1.0, '#8f6318');
+      traceBlade(1.0, 1.0, 0, 0);
+      ctx.fillStyle = bevelGrad;
+      ctx.fill();
+
+      // Bright top-edge specular highlight gleam
+      ctx.save();
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(255, 248, 214, 0.80)';
+      ctx.lineWidth = Math.max(3, width * 0.075);
+      traceBlade(0.95, 0.90, -4, -hw * 0.20);
+      ctx.stroke();
+      ctx.restore();
+
+      // Narrow recessed obsidian-black milled slit inside the golden bevel
+      const slitGrad = ctx.createLinearGradient(0, -hw * 0.45, 0, hw * 0.45);
+      slitGrad.addColorStop(0.0, '#020305');
+      slitGrad.addColorStop(0.65, '#12161f');
+      slitGrad.addColorStop(1.0, '#3a2d16');
+      traceBlade(0.76, 0.36, 4, 2);
+      ctx.fillStyle = slitGrad;
+      ctx.fill();
+      ctx.restore();
+    };
+    drawAt(0);
+    if (cx - len < 0) drawAt(w);
+    if (cx + len > w) drawAt(-w);
   }
 
-  // Two opposing crisp gold nameplate panels around circumference
-  [w * 0.25, w * 0.75].forEach((px) => {
+  // Dramatic tall sweeping diagonal staggered 24K gold blade clusters (matching Photo 1 & Photo 5!)
+  const bladeSpecs = [
+    // Cluster A around u = 0.0 (wraps cleanly across seam)
+    { cx: w * 0.00, cy: h * 0.45, len: 520, width: 108, ang: 0.62 },
+    { cx: w * 0.10, cy: h * 0.69, len: 410, width: 88,  ang: 0.62 },
+    { cx: w * 0.90, cy: h * 0.28, len: 410, width: 88,  ang: 0.62 },
+    // Cluster B around u = 0.50 (Hero handle side!)
+    { cx: w * 0.50, cy: h * 0.45, len: 520, width: 108, ang: 0.62 },
+    { cx: w * 0.60, cy: h * 0.69, len: 410, width: 88,  ang: 0.62 },
+    { cx: w * 0.40, cy: h * 0.28, len: 410, width: 88,  ang: 0.62 },
+  ];
+  bladeSpecs.forEach((b) => drawStellaBlade(b.cx, b.cy, b.len, b.width, b.ang));
+
+  // Panel 1 (u = 0.25): Refined wide-tracked serif "STELLA" wordmark in silver-white (Photo 5)
+  (function drawStellaSerif() {
+    const px = w * 0.25;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#edf2f7';
+    ctx.font = '400 72px Georgia, "Times New Roman", serif';
+    const word = 'STELLA';
+    const spacing = 16;
+    const widths = Array.from(word, (ch) => ctx.measureText(ch).width);
+    const totalW = widths.reduce((a, b) => a + b, 0) + spacing * (word.length - 1);
+    let cursor = px - totalW * 0.5;
+    for (let i = 0; i < word.length; i++) {
+      ctx.fillText(word[i], cursor + widths[i] * 0.5, h * 0.36);
+      cursor += widths[i] + spacing;
+    }
+    ctx.fillStyle = '#c8d1dc';
+    ctx.font = '600 24px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('SW  ·  S-ARB', px, h * 0.60);
+    ctx.restore();
+  })();
+
+  // Panel 2 (u = 0.75): Crisp "14000" + authentic capacity table + "SHIMANO" (Photos 2 & 4)
+  (function draw14000Panel() {
+    const px = w * 0.75;
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    ctx.fillStyle = '#f2d68a';
-    ctx.font = '800 56px "Segoe UI", Arial, sans-serif';
-    ctx.fillText('STELLA SW', px, h * 0.34);
+    ctx.fillStyle = '#eef3f8';
+    ctx.font = '300 94px "Segoe UI", Helvetica, Arial, sans-serif';
+    ctx.fillText('14000', px, h * 0.27);
 
-    ctx.fillStyle = '#e7edf5';
-    ctx.font = '700 44px "Segoe UI", Arial, sans-serif';
-    ctx.fillText('20000PG', px, h * 0.55);
+    ctx.fillStyle = '#c9d2dd';
+    ctx.font = '600 23px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('LINE CAP. (≈)  NYLON MONO (No.-m) 10-195', px, h * 0.49);
+    ctx.fillText('PE (No.-m)  5-400 · 6-300 · 8-200', px, h * 0.58);
+    ctx.fillText('USA / PowerPro (lb-yds)  50-400 · 65-315', px, h * 0.67);
 
-    ctx.fillStyle = '#d8b25a';
-    ctx.font = '600 22px "Segoe UI", Arial, sans-serif';
-    ctx.fillText('XX-TOUGH DRAG · HEATSINK · PE 10-300m', px, h * 0.74);
+    ctx.fillStyle = '#e5ebf2';
+    ctx.font = '800 32px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('SHIMANO', px, h * 0.81);
     ctx.restore();
-  });
+  })();
 
   const tex = new T.CanvasTexture(c);
   tex.colorSpace = T.SRGBColorSpace;
@@ -829,54 +901,125 @@ export function makeStellaSpoolSkirtTex() {
   return tex;
 }
 
-// 9. Stella SW 20000PG Hagane Side Plate Medallion
-export function makeStellaBodyPlateTex() {
-  if (cache.stellaBodyPlate) return cache.stellaBodyPlate;
-  const size = 512;
-  const c = makeCanvas(size, size);
+// 9. Tall 16 mm Stepped Lower Spool Skirt Collar with Trapezoidal HeatSink Windows & "X PROTECT" (Photos 2, 4, 5)
+export function makeStellaLowerSkirtTex() {
+  if (cache.stellaLowerSkirt) return cache.stellaLowerSkirt;
+  const w = 2048;
+  const h = 384;
+  const c = makeCanvas(w, h);
   const ctx = c.getContext('2d');
-  const cx = size / 2;
-  const cy = size / 2;
 
-  const bg = ctx.createRadialGradient(cx - 40, cy - 40, 20, cx, cy, size * 0.5);
-  bg.addColorStop(0, '#1e3252');
-  bg.addColorStop(0.55, '#111e35');
-  bg.addColorStop(1, '#09111f');
+  // Gloss obsidian-black upper shoulder stepping into dark gunmetal satin lower skirt
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0.0, '#090b10');
+  bg.addColorStop(0.24, '#131720');
+  bg.addColorStop(0.68, '#1b202b');
+  bg.addColorStop(1.0, '#0d1016');
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, size, size);
+  ctx.fillRect(0, 0, w, h);
 
-  // Outer champagne-gold anodized ring
-  ctx.strokeStyle = '#dcb760';
-  ctx.lineWidth = 18;
-  ctx.beginPath();
-  ctx.arc(cx, cy, size * 0.45, 0, Math.PI * 2);
-  ctx.stroke();
+  // Subtle horizontal metallic sheen along upper shoulder
+  ctx.fillStyle = 'rgba(220, 230, 244, 0.16)';
+  ctx.fillRect(0, 10, w, 6);
 
-  ctx.strokeStyle = 'rgba(245, 220, 150, 0.35)';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(cx, cy, size * 0.37, 0, Math.PI * 2);
-  ctx.stroke();
+  // 4 Tall Trapezoidal brushed-silver cutout windows exposing the brushed HeatSink Drag (#19645) plate
+  [0.0, 0.25, 0.50, 0.75].forEach((u) => {
+    const cx = u * w;
+    const drawWindow = (ox) => {
+      const x = cx + ox;
+      ctx.save();
+      const topW = 286;
+      const botW = 204;
+      const y0 = 54;
+      const y1 = 326;
 
-  // Crisp gold SHIMANO / STELLA SW markings
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#f0d388';
-  ctx.font = '800 34px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('STELLA SW', cx, cy - 112);
+      // Outer chamfered brushed-silver titanium bezel
+      const bezelGrad = ctx.createLinearGradient(x - topW * 0.5, y0, x + topW * 0.5, y1);
+      bezelGrad.addColorStop(0.0, '#e3e9ef');
+      bezelGrad.addColorStop(0.35, '#96a0ac');
+      bezelGrad.addColorStop(0.7, '#d8e0e8');
+      bezelGrad.addColorStop(1.0, '#78818d');
+      ctx.beginPath();
+      ctx.moveTo(x - topW * 0.5, y0);
+      ctx.lineTo(x + topW * 0.5, y0);
+      ctx.lineTo(x + botW * 0.5, y1);
+      ctx.lineTo(x - botW * 0.5, y1);
+      ctx.closePath();
+      ctx.fillStyle = bezelGrad;
+      ctx.fill();
 
-  ctx.fillStyle = '#cbd6e6';
-  ctx.font = '700 22px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('HAGANE · INFINITYDRIVE', cx, cy + 118);
+      // Dark upper recessed overhang shadow bar (matching Photo 4!)
+      ctx.beginPath();
+      ctx.moveTo(x - topW * 0.44, y0 + 18);
+      ctx.lineTo(x + topW * 0.44, y0 + 18);
+      ctx.lineTo(x + topW * 0.39, y0 + 82);
+      ctx.lineTo(x - topW * 0.39, y0 + 82);
+      ctx.closePath();
+      ctx.fillStyle = '#07090e';
+      ctx.fill();
+
+      // Tall recessed satin brushed-silver HeatSink aluminum plate visible inside lower window
+      const hsGrad = ctx.createLinearGradient(x - botW * 0.5, y0 + 82, x + botW * 0.5, y1 - 18);
+      hsGrad.addColorStop(0.0, '#a3acb8');
+      hsGrad.addColorStop(0.35, '#d6dde6');
+      hsGrad.addColorStop(0.65, '#97a1ac');
+      hsGrad.addColorStop(1.0, '#c6ced8');
+      ctx.beginPath();
+      ctx.moveTo(x - topW * 0.39, y0 + 82);
+      ctx.lineTo(x + topW * 0.39, y0 + 82);
+      ctx.lineTo(x + botW * 0.43, y1 - 18);
+      ctx.lineTo(x - botW * 0.43, y1 - 18);
+      ctx.closePath();
+      ctx.fillStyle = hsGrad;
+      ctx.fill();
+
+      // Vertical heat-dissipation micro-fluting lines across the HeatSink plate
+      ctx.strokeStyle = 'rgba(20, 26, 36, 0.26)';
+      ctx.lineWidth = 2.5;
+      for (let k = -3; k <= 3; k++) {
+        ctx.beginPath();
+        ctx.moveTo(x + k * 27, y0 + 88);
+        ctx.lineTo(x + k * 23, y1 - 24);
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+    drawWindow(0);
+    if (cx < 300) drawWindow(w);
+    if (cx > w - 300) drawWindow(-w);
+  });
+
+  // Signature "X PROTECT" metallic silver emblem on the gloss-black pillars between windows (Photo 5)
+  [0.125, 0.375, 0.625, 0.875].forEach((u) => {
+    const cx = u * w;
+    ctx.save();
+    ctx.strokeStyle = '#e8eff6';
+    ctx.lineWidth = 9;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - 34, 108);
+    ctx.lineTo(cx + 34, 178);
+    ctx.moveTo(cx + 34, 108);
+    ctx.lineTo(cx - 34, 178);
+    ctx.stroke();
+
+    ctx.fillStyle = '#e1e9f2';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 24px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('PROTECT', cx, 224);
+    ctx.restore();
+  });
 
   const tex = new T.CanvasTexture(c);
   tex.colorSpace = T.SRGBColorSpace;
+  tex.wrapS = T.RepeatWrapping;
   tex.anisotropy = 8;
-  cache.stellaBodyPlate = tex;
+  cache.stellaLowerSkirt = tex;
   return tex;
 }
 
-// 10. Stella SW 20000PG Oversized 30 kg XX-Tough Drag Knob Medallion
+// 10. Stella SW 14000XG Clean Radial-Brushed Dark Drag Center Cap (Authentic SW-C — no yellow text)
 export function makeStellaDragMedallionTex() {
   if (cache.stellaDragMedallion) return cache.stellaDragMedallion;
   const size = 512;
@@ -885,42 +1028,28 @@ export function makeStellaDragMedallionTex() {
   const cx = size / 2;
   const cy = size / 2;
 
-  const bg = ctx.createRadialGradient(cx, cy, 18, cx, cy, size * 0.5);
-  bg.addColorStop(0, '#1d2f4e');
-  bg.addColorStop(0.62, '#0e192b');
-  bg.addColorStop(1, '#070c16');
+  const bg = ctx.createRadialGradient(cx - 32, cy - 32, 16, cx, cy, size * 0.5);
+  bg.addColorStop(0.0, '#2a303a');
+  bg.addColorStop(0.55, '#14181f');
+  bg.addColorStop(1.0, '#07090d');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, size, size);
 
-  // Machined champagne-gold outer ring
-  ctx.strokeStyle = '#e0bd68';
-  ctx.lineWidth = 24;
-  ctx.beginPath();
-  ctx.arc(cx, cy, size * 0.455, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // Inner radial torque ticks
-  for (let i = 0; i < 36; i++) {
-    const a = (i / 36) * Math.PI * 2;
-    const r0 = i % 3 === 0 ? 156 : 172;
-    const r1 = 194;
-    ctx.strokeStyle = i % 3 === 0 ? '#f0d58e' : 'rgba(220, 183, 96, 0.45)';
-    ctx.lineWidth = i % 3 === 0 ? 4 : 2;
+  // Fine concentric CNC lathe micro-rings
+  for (let r = 24; r < 224; r += 8) {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
-    ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#f4d991';
-  ctx.font = '800 44px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('STELLA', cx, cy - 26);
-
-  ctx.fillStyle = '#e6edf6';
-  ctx.font = '700 26px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('30kg XX-TOUGH', cx, cy + 28);
+  // Crisp subtle champagne-gold outer chamfer hairline
+  ctx.strokeStyle = '#d8b158';
+  ctx.lineWidth = 12;
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.46, 0, Math.PI * 2);
+  ctx.stroke();
 
   const tex = new T.CanvasTexture(c);
   tex.colorSpace = T.SRGBColorSpace;
@@ -929,24 +1058,10 @@ export function makeStellaDragMedallionTex() {
   return tex;
 }
 
-// 11. Stella SW Rotor Arm Decal ("SW 20000PG")
+// Legacy exports kept for any backward-compatible callers
+export function makeStellaBodyPlateTex() {
+  return makeStellaDragMedallionTex();
+}
 export function makeStellaRotorDecalTex() {
-  if (cache.stellaRotorDecal) return cache.stellaRotorDecal;
-  const w = 512;
-  const h = 128;
-  const c = makeCanvas(w, h);
-  const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, w, h);
-
-  ctx.font = '800 48px "Segoe UI", Arial, sans-serif';
-  ctx.textBaseline = 'middle';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#edd082';
-  ctx.fillText('SW 20000PG', w * 0.5, h * 0.52);
-
-  const tex = new T.CanvasTexture(c);
-  tex.colorSpace = T.SRGBColorSpace;
-  tex.anisotropy = 8;
-  cache.stellaRotorDecal = tex;
-  return tex;
+  return makeStellaLowerSkirtTex();
 }

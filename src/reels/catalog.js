@@ -4,8 +4,11 @@
  * Safe to import in both browser and Node unit tests.
  */
 
-export const REEL_IDS = Object.freeze(['emeraldas-air', 'stella-sw-20000']);
+export const REEL_IDS = Object.freeze(['emeraldas-air', 'stella-sw-14000xg']);
 export const DEFAULT_REEL_ID = 'emeraldas-air';
+
+export const STELLA_SCHEMATIC_URL =
+  'https://images.salsify.com/image/upload/s--j7gIOY3a--/vh2oku39bqaj1pha30yv.pdf';
 
 export const REEL_CATALOG = Object.freeze({
   'emeraldas-air': Object.freeze({
@@ -40,44 +43,55 @@ export const REEL_CATALOG = Object.freeze({
       peCapacity: 'PE 0.8 · 200 m',
     }),
   }),
-  'stella-sw-20000': Object.freeze({
-    id: 'stella-sw-20000',
+  'stella-sw-14000xg': Object.freeze({
+    id: 'stella-sw-14000xg',
     brand: 'Shimano',
-    model: 'Stella SW 20000PG',
-    edition: 'SW-D · 2026',
-    techTag: 'XX-Tough · HeatSink',
+    model: 'Stella SW 14000XG',
+    edition: 'STL-SW14000XG · S-ARB',
+    techTag: 'X-Tough · HeatSink',
     discipline: 'tuna-casting',
     rodStyle: 'tuna-casting',
     rodName: 'Shimano Ocea Plugger S82XH',
     accentTheme: 'stella',
-    maxDragKg: 30,
+    schematicUrl: STELLA_SCHEMATIC_URL,
+    maxDragKg: 25,
     minDragKg: 1.0,
     dragStepKg: 0.5,
     defaultDragKg: 11.0,
     lineCapM: 300,
     lineStartM: 260,
     fillPresets: Object.freeze(['100', '220', '300']),
-    minHookDistM: 20,
-    maxHookDistM: 120,
-    defaultHookDistM: 55,
+    minHookDistM: 15,
+    maxHookDistM: 90,
+    defaultHookDistM: 35,
     castToStrike: true,
-    species: Object.freeze(['yellowfin', 'bluefin']),
-    defaultSpecies: 'bluefin',
+    species: Object.freeze(['tuna40', 'tuna80', 'tuna120']),
+    defaultSpecies: 'tuna80',
     specs: Object.freeze({
-      weight: '905 g',
-      gearRatio: '4.4 : 1',
-      retrieve: '104 cm',
-      maxDrag: '30 kgf',
+      weight: '675 g',
+      gearRatio: '6.2 : 1',
+      retrieve: '134 cm',
+      maxDrag: '25 kgf',
       bearings: '13 + 1',
-      peCapacity: 'PE 10 · 300 m',
+      peCapacity: 'PE 6 · 300 m',
     }),
   }),
 });
 
+export function resolveReelId(id) {
+  if (typeof id !== 'string') return DEFAULT_REEL_ID;
+  if (Object.prototype.hasOwnProperty.call(REEL_CATALOG, id)) return id;
+  if (id === 'stella-sw-20000' || id === 'stella') return 'stella-sw-14000xg';
+  return DEFAULT_REEL_ID;
+}
+
 export function getReelMeta(id) {
-  return REEL_CATALOG[id] || REEL_CATALOG[DEFAULT_REEL_ID];
+  return REEL_CATALOG[resolveReelId(id)];
 }
 
 export function isValidReelId(id) {
-  return typeof id === 'string' && Object.prototype.hasOwnProperty.call(REEL_CATALOG, id);
+  return (
+    typeof id === 'string' &&
+    (Object.prototype.hasOwnProperty.call(REEL_CATALOG, id) || id === 'stella-sw-20000')
+  );
 }
