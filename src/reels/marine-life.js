@@ -8,12 +8,24 @@ const SPECIES_PEAK = {
   squid: 1.35,
   bigsquid: 2.75,
   bass: 5.2,
-  yellowfin: 16.0,
-  bluefin: 26.8,
+  tuna40: 15.5,
+  tuna80: 20.8,
+  tuna120: 25.0,
 };
 
+function isTunaSpecies(sp) {
+  return sp === 'tuna40' || sp === 'tuna80' || sp === 'tuna120';
+}
+
 function isFishSpecies(sp) {
-  return sp === 'bass' || sp === 'yellowfin' || sp === 'bluefin';
+  return sp === 'bass' || isTunaSpecies(sp);
+}
+
+// Compressed close-in offshore stage mapping for Red Tuna so both the flexing rod/reel
+// AND the diving / death-circling 3D Bluefin Tuna stay large, vivid, and dramatic on screen!
+function tunaDistanceToX(distM) {
+  const d = Math.max(0.4, Number.isFinite(distM) ? distM : 25);
+  return 62.0 + Math.pow(d, 0.72) * 6.2;
 }
 
 function clamp(v, lo, hi) {
@@ -1649,30 +1661,31 @@ function createTunaSkinTexture(isBluefin) {
   return tex;
 }
 
-function buildTunaRig(isBluefin) {
+function buildTunaRig(weightKg = 80) {
   const rig = new T.Group();
-  const girth = isBluefin ? 1.56 : 1.24;
-  const lenScale = isBluefin ? 1.52 : 1.28;
+  const isGiant = weightKg >= 100;
+  const girth = weightKg >= 110 ? 1.84 : weightKg >= 70 ? 1.50 : 1.18;
+  const lenScale = weightKg >= 110 ? 1.76 : weightKg >= 70 ? 1.46 : 1.18;
 
-  const skinTex = createTunaSkinTexture(isBluefin);
+  const skinTex = createTunaSkinTexture(true);
   const bodyMat = new T.MeshPhysicalMaterial({
     map: skinTex,
-    metalness: 0.52,
-    roughness: 0.18,
-    clearcoat: 0.92,
+    metalness: isGiant ? 0.56 : 0.50,
+    roughness: 0.17,
+    clearcoat: 0.94,
     clearcoatRoughness: 0.08,
     side: T.DoubleSide,
   });
   const finDarkMat = new T.MeshPhysicalMaterial({
-    color: isBluefin ? 0x162b4d : 0x1b3763,
+    color: isGiant ? 0x112242 : 0x172d54,
     metalness: 0.45,
     roughness: 0.28,
     clearcoat: 0.7,
     side: T.DoubleSide,
   });
   const finGoldMat = new T.MeshPhysicalMaterial({
-    color: isBluefin ? 0xd9a82b : 0xffd22e,
-    emissive: isBluefin ? 0x3a2500 : 0x5c3e00,
+    color: isGiant ? 0xd9a82b : 0xe8b936,
+    emissive: 0x3a2500,
     emissiveIntensity: 0.28,
     metalness: 0.32,
     roughness: 0.26,
@@ -1728,7 +1741,7 @@ function buildTunaRig(isBluefin) {
   d1.position.set(1.25 * lenScale, 1.15 * girth, -0.04);
   rig.add(d1);
 
-  const sickleLen = isBluefin ? 1.55 : 2.25;
+  const sickleLen = isGiant ? 1.65 : 1.50;
   const d2Shape = new T.Shape();
   d2Shape.moveTo(0, 0);
   d2Shape.quadraticCurveTo(-0.35, sickleLen * girth, -1.35, sickleLen * 1.18 * girth);
@@ -1758,8 +1771,8 @@ function buildTunaRig(isBluefin) {
     rig.add(botF);
   }
 
-  // Sweeping sickle pectoral fins (longer on Yellowfin!)
-  const pecLen = isBluefin ? 2.35 : 3.15;
+  // Sweeping sickle pectoral fins (authentic compact Atlantic Bluefin proportions)
+  const pecLen = isGiant ? 2.45 : 2.25;
   const pecShape = new T.Shape();
   pecShape.moveTo(0, 0);
   pecShape.quadraticCurveTo(-pecLen * 0.55, -0.25, -pecLen * lenScale, -0.92 * girth);
@@ -1796,7 +1809,7 @@ function buildTunaRig(isBluefin) {
   const lurePivot = new T.Group();
   lurePivot.position.set(4.55 * lenScale, -0.08, 0);
   headPivot.add(lurePivot);
-  const popper = buildTopwaterPopper(isBluefin ? 1.12 : 1.0);
+  const popper = buildTopwaterPopper(isGiant ? 1.15 : 1.0);
   popper.group.position.set(1.15, 0, 0);
   lurePivot.add(popper.group);
 
@@ -1987,8 +2000,9 @@ export function createMarineLife(root) {
     squid: buildSquidRig(false),
     bigsquid: buildSquidRig(true),
     bass: buildSeaBassRig(),
-    yellowfin: buildTunaRig(false),
-    bluefin: buildTunaRig(true),
+    tuna40: buildTunaRig(40),
+    tuna80: buildTunaRig(80),
+    tuna120: buildTunaRig(120),
   };
 
   Object.keys(rigs).forEach((k) => {
@@ -2269,7 +2283,7 @@ export function createMarineLife(root) {
       escapeStartY = smoothY;
       escapeStartZ = smoothZ;
       localToStage(rigs[currentSpecies].siphonMarker, tmpEmitPos);
-      if (currentSpecies !== 'bass') {
+      if (!isFishSpecies(currentSpecies)) {
         spawnInkBurst(tmpEmitPos, true);
         spawnInkBurst(tmpEmitPos, true);
       } else {
@@ -2296,7 +2310,10 @@ export function createMarineLife(root) {
     flashLevel = lerp(flashLevel, targetFlash, flashBlend);
 
     const isFish = isFishSpecies(currentSpecies);
-    const isTuna = currentSpecies === 'yellowfin' || currentSpecies === 'bluefin';
+    const isTuna = isTunaSpecies(currentSpecies);
+    const tunaMode = isTuna ? (p.tunaMode || null) : null; // 'horizontal' | 'dive' | 'circling' | null
+    const tunaDepthM = isTuna && Number.isFinite(p.tunaDepthM) ? Math.max(1.0, p.tunaDepthM) : 4.0;
+    const tunaCirclePhase = isTuna && Number.isFinite(p.tunaCirclePhase) ? p.tunaCirclePhase : 0;
     const castingPopper = !!p.castingPopper;
     const castProgress = clamp(Number.isFinite(p.castProgress) ? p.castProgress : 0, 0, 1);
     const castDistM = Number.isFinite(p.castDistM) ? Math.max(10, p.castDistM) : dist;
@@ -2307,14 +2324,14 @@ export function createMarineLife(root) {
       const startX = p.rodTipPos.x;
       const startY = p.rodTipPos.y;
       const startZ = p.rodTipPos.z || 0;
-      const landX = fightDistanceToX(castDistM);
+      const landX = tunaDistanceToX(castDistM);
       const flightEnd = 0.54;
       const chugEnd = 0.82;
       castPopper.group.visible = true;
       if (castProgress < flightEnd) {
         const u = castProgress / flightEnd;
         const px = lerp(startX, landX, u);
-        const arcH = Math.min(95, Math.max(42, (landX - startX) * 0.14));
+        const arcH = Math.min(48, Math.max(24, (landX - startX) * 0.24));
         const py = lerp(startY, WATER_Y + 0.35, u) + Math.sin(Math.PI * u) * arcH;
         castPopper.group.position.set(px, py, startZ * (1 - u));
         castPopper.group.rotation.set(0, 0, Math.atan2(arcH * Math.PI * Math.cos(Math.PI * u), Math.max(1, landX - startX)));
@@ -2324,34 +2341,34 @@ export function createMarineLife(root) {
         creaturePivot.visible = false;
       } else if (castProgress < chugEnd) {
         const u = (castProgress - flightEnd) / (chugEnd - flightEnd);
-        const chugX = landX - u * 42.0 + Math.sin(u * Math.PI * 6) * 2.2;
+        const chugX = landX - u * 16.0 + Math.sin(u * Math.PI * 6) * 1.8;
         const popY = WATER_Y + 0.35 + Math.max(0, Math.sin(u * Math.PI * 6)) * 1.4;
-        castPopper.group.position.set(chugX, popY, Math.sin(u * Math.PI * 3) * 1.8);
+        castPopper.group.position.set(chugX, popY, Math.sin(u * Math.PI * 3) * 1.6);
         castPopper.group.rotation.set(0, Math.PI, 0.22);
         castPopperPos.copy(castPopper.group.position);
         // Expanding whitewater splash ring on entry & chugs
         const ringU = (u * 2.4) % 1;
         splashRing.visible = true;
         splashRing.position.set(chugX, WATER_Y + 0.22, castPopper.group.position.z);
-        splashRing.scale.setScalar(1.0 + ringU * 5.8);
+        splashRing.scale.setScalar(1.0 + ringU * 5.2);
         splashRingMat.opacity = (1 - ringU) * 0.72;
         creaturePivot.visible = true;
-        smoothX = chugX + 18 * (1 - u);
+        smoothX = chugX + 14 * (1 - u);
         smoothY = lerp(-34, -22, u);
         smoothZ = castPopper.group.position.z;
         creaturePivot.position.set(smoothX, smoothY, smoothZ);
         creaturePivot.rotation.set(0, Math.PI, 0.38);
         rigs[currentSpecies].update(animTime, 0.45, 0, Math.PI, 1);
       } else {
-        // Giant Tuna erupts upward onto the topwater popper with a huge surface boil!
+        // Giant Red Tuna erupts upward onto the topwater popper with a huge surface boil!
         const u = (castProgress - chugEnd) / (1 - chugEnd);
-        const boilX = landX - 42.0;
+        const boilX = landX - 16.0;
         castPopper.group.visible = u < 0.55;
         castPopper.group.position.set(boilX, WATER_Y + 0.4 + u * 2.4, 0);
         castPopperPos.copy(castPopper.group.position);
         splashRing.visible = true;
         splashRing.position.set(boilX, WATER_Y + 0.25, 0);
-        splashRing.scale.setScalar(1.8 + u * 11.5);
+        splashRing.scale.setScalar(1.8 + u * 10.5);
         splashRingMat.opacity = (1 - u * 0.65) * 0.92;
         creaturePivot.visible = true;
         smoothX = boilX;
@@ -2361,8 +2378,8 @@ export function createMarineLife(root) {
         creaturePivot.rotation.set(0, 0.25, -0.35 + u * 0.65);
         rigs[currentSpecies].update(animTime, 0.95, 0.6, 0.25, 1);
       }
-      aquaTopLight.position.x = castPopperPos.x;
-      aquaBounceLight.position.x = castPopperPos.x;
+      aquaTopLight.position.set(castPopperPos.x, WATER_Y + 4.5, -14.0);
+      aquaBounceLight.position.set(castPopperPos.x, -31.0, 6.0);
       return;
     } else {
       castPopper.group.visible = false;
@@ -2370,19 +2387,20 @@ export function createMarineLife(root) {
       creaturePivot.visible = true;
     }
 
-    // --- 1. Pelagic Fish dynamic steering state machine (head whips AWAY on medium/high pulls)
+    // --- 1. Pelagic Fish dynamic steering state machine
     let bassYawVel = 0.0;
+    const isTunaCircling = isTuna && !escaped && tunaMode === 'circling';
+    const isTunaDiving = isTuna && !escaped && running && tunaMode === 'dive';
+    const isTunaCircleRush = isTuna && !escaped && running && tunaMode === 'circle-rush';
     if (isFish) {
       const isBassPulling = smoothPull >= 0.25;
       if (isBassPulling) {
         bassSteerTimer += dt;
-        // On long continuous pulls, periodically flip darting side across the current
         if (bassSteerTimer > 3.6) {
           steerSign = -steerSign;
           bassSteerTimer = 0.0;
         }
       } else if (prevBassPulling) {
-        // Flip steerSign cleanly between runs so consecutive surges dart both left and right
         steerSign = -steerSign;
         bassSteerTimer = 0.0;
       }
@@ -2390,28 +2408,37 @@ export function createMarineLife(root) {
 
       let targetYaw;
       if (escaped) {
-        // Free at last: bolt straight away (+X) into the open sea!
         targetYaw = steerSign * 0.12;
+      } else if (isTunaCircling) {
+        // Tangent heading along the 3D elliptical death-circle beneath the boat!
+        const vx = -Math.sin(tunaCirclePhase);
+        const vz = Math.cos(tunaCirclePhase);
+        targetYaw = Math.atan2(-vz, vx);
+      } else if (isTunaCircleRush) {
+        // Short lower-intensity angled surge beneath the rod breaking out of the circle
+        targetYaw = steerSign * 0.58;
+      } else if (isTunaDiving) {
+        // Diving steeply downward & slightly away/broadside
+        targetYaw = steerSign * 0.36;
       } else if (isBassPulling) {
-        // Medium-to-high pull: head whips into the OPPOSITE direction (~15°–55° away from +X)
         const awayAngle = 0.25 + (1 - clamp(smoothPull, 0, 1)) * 0.85;
         targetYaw = steerSign * awayAngle;
       } else {
-        // Low pull & reeling (or tired between bursts): head pulled back toward the reel (-X)
         const restOffset = reeling ? 0.34 : 0.45;
         targetYaw = steerSign > 0 ? Math.PI - restOffset : -Math.PI + restOffset;
       }
 
       let yawDiff = wrapAngle(targetYaw - bassYaw);
-      // Swing head-first across ±PI when returning toward reel or reversing from head-on (never tail-first across 0)
-      if (!isBassPulling && bassYaw * targetYaw < 0 && Math.cos(bassYaw) > -0.15) {
-        yawDiff = targetYaw + (bassYaw >= 0 ? Math.PI * 2 : -Math.PI * 2) - bassYaw;
-      } else if (isBassPulling && bassYaw * targetYaw < 0 && Math.cos(bassYaw) < -0.2) {
-        const viaPi = targetYaw + (bassYaw >= 0 ? Math.PI * 2 : -Math.PI * 2) - bassYaw;
-        if (Math.abs(viaPi) < Math.PI * 1.35) yawDiff = viaPi;
+      if (!isTunaCircling) {
+        if (!isBassPulling && bassYaw * targetYaw < 0 && Math.cos(bassYaw) > -0.15) {
+          yawDiff = targetYaw + (bassYaw >= 0 ? Math.PI * 2 : -Math.PI * 2) - bassYaw;
+        } else if (isBassPulling && bassYaw * targetYaw < 0 && Math.cos(bassYaw) < -0.2) {
+          const viaPi = targetYaw + (bassYaw >= 0 ? Math.PI * 2 : -Math.PI * 2) - bassYaw;
+          if (Math.abs(viaPi) < Math.PI * 1.35) yawDiff = viaPi;
+        }
       }
 
-      const yawRate = isBassPulling ? 4.8 : reeling ? 5.2 : 4.2;
+      const yawRate = isTunaCircling ? 8.5 : isBassPulling ? 4.8 : reeling ? 5.2 : 4.2;
       const yawBlend = snap ? 1.0 : 1 - Math.exp(-dt * yawRate);
       const yawStep = yawDiff * yawBlend;
       bassYaw = wrapAngle(bassYaw + yawStep);
@@ -2426,10 +2453,7 @@ export function createMarineLife(root) {
     }
 
     // --- 2. Creature position & fight choreography in root local space
-    // Strict linear 1:1 rod-proportional mapping from fishDistM (24 scene units per metre of braid)
-    // with ZERO fake recoil so every metre paid out off the spool genuinely pushes the fish away
-    // by the matching distance, and reeling pulls it strictly toward the rod.
-    const targetX = fightDistanceToX(dist);
+    let targetX = isTuna ? tunaDistanceToX(dist) : fightDistanceToX(dist);
 
     const activeEnergy = running ? Math.max(0.22, smoothPull) : smoothPull * 0.8;
     const nearSurface = clamp((6 - dist) / 5.5, 0, 1);
@@ -2438,19 +2462,51 @@ export function createMarineLife(root) {
     let targetY;
     let targetZ;
 
-    if (isFish) {
-      const runFreq = (isTuna ? 1.65 : 1.45) + smoothPull * 1.9;
-      // Lateral dart follows where the fish's nose is steering (-sin(bassYaw) in Z)
-      const steerDriftZ = -Math.sin(bassYaw) * ((isTuna ? 2.2 : 1.2) + smoothPull * (isTuna ? 7.5 : 4.8) + smoothSlip * 2.6);
-      const weaveZ = Math.sin(elapsed * runFreq) * (0.65 + activeEnergy * (isTuna ? 2.4 : 1.55));
-      targetZ = clamp(steerDriftZ + weaveZ, isTuna ? -18.0 : -12.0, isTuna ? 18.0 : 12.0);
+    if (isTuna) {
+      const depthVisual = clamp(tunaDepthM * 1.08, 3.0, 64.0);
+      if (isTunaCircling) {
+        // Exhausted Red Tuna death-circles directly beneath the boat/rod, spiraling up as you pump!
+        const boatCenterX = clamp(56.0 + dist * 0.85, 54.0, 96.0);
+        const radiusX = clamp(16.0 + dist * 0.42, 16.0, 32.0);
+        const radiusZ = clamp(18.0 + dist * 0.52, 18.0, 38.0);
+        targetX = boatCenterX + Math.cos(tunaCirclePhase) * radiusX;
+        targetZ = Math.sin(tunaCirclePhase) * radiusZ;
+        targetY = clamp(WATER_Y - 4.0 - depthVisual, -76.0, -16.5);
+      } else if (isTunaCircleRush) {
+        // Lower-intensity desperation burst right under the rod/boat before returning to circles
+        const boatCenterX = clamp(66.0 + dist * 0.95, 62.0, 112.0);
+        targetX = boatCenterX + 12.0;
+        targetZ = Math.sin(tunaCirclePhase) * 20.0 + steerSign * 10.0;
+        targetY = clamp(WATER_Y - 5.5 - Math.min(54.0, depthVisual + 5.0), -74.0, -21.0);
+      } else if (isTunaDiving) {
+        // Vertical Sounding Dive: pulls horizontally closer while plunging steeply straight downward!
+        targetX = Math.max(82.0, tunaDistanceToX(dist * 0.62));
+        targetZ = Math.sin(elapsed * 2.1) * 5.5 - Math.sin(bassYaw) * 6.0;
+        targetY = clamp(WATER_Y - 6.0 - depthVisual, -78.0, -24.0);
+      } else {
+        // Screaming Horizontal Run or Rest/Pump window
+        const runFreq = 1.65 + smoothPull * 1.9;
+        const steerDriftZ = -Math.sin(bassYaw) * (2.2 + smoothPull * 7.2 + smoothSlip * 2.4);
+        const weaveZ = Math.sin(elapsed * runFreq) * (0.8 + activeEnergy * 2.4);
+        targetZ = clamp(steerDriftZ + weaveZ, -20.0, 20.0);
+        targetY = clamp(
+          WATER_Y - 5.0 - Math.min(depthVisual, running ? 14.0 : depthVisual) + surfaceLiftY + Math.sin(elapsed * 2.2) * 1.1,
+          -72.0,
+          -17.0
+        );
+      }
+    } else if (isFish) {
+      const runFreq = 1.45 + smoothPull * 1.9;
+      const steerDriftZ = -Math.sin(bassYaw) * (1.2 + smoothPull * 4.8 + smoothSlip * 2.6);
+      const weaveZ = Math.sin(elapsed * runFreq) * (0.65 + activeEnergy * 1.55);
+      targetZ = clamp(steerDriftZ + weaveZ, -12.0, 12.0);
       targetY =
-        (isTuna ? -21.8 : -20.4) +
+        -20.4 +
         surfaceLiftY +
         Math.sin(elapsed * (runFreq * 0.72) + 0.9) * (0.45 + activeEnergy * 1.15) -
-        smoothPull * (isTuna ? 4.4 : 3.0) -
+        smoothPull * 3.0 -
         smoothSlip * 1.2;
-      targetY = clamp(targetY, isTuna ? -29.0 : -26.0, -17.0);
+      targetY = clamp(targetY, -26.0, -17.0);
     } else {
       // Squid & Big Squid jet-propulsion pulses diving deeper during heavy bursts
       const jetFreq = currentSpecies === 'bigsquid' ? 1.30 : 1.70;
@@ -2464,13 +2520,13 @@ export function createMarineLife(root) {
       targetY = clamp(targetY, -26.0, -16.5);
     }
 
-    const xBlend = snap ? 1.0 : 1 - Math.exp(-dt * 12.0);
-    const posBlend = snap ? 1.0 : 1 - Math.exp(-dt * 5.2);
+    const xBlend = snap ? 1.0 : 1 - Math.exp(-dt * (isTunaCircling ? 7.0 : 10.0));
+    const posBlend = snap ? 1.0 : 1 - Math.exp(-dt * (isTunaDiving ? 4.2 : 5.2));
     if (escaped) {
       // Dramatic 3D escape bolt: creature rockets rightward & dives deeper into the open ocean!
-      const speedA = isTuna ? 62.0 : isFish ? 46.0 : 38.0;
-      const speedB = isTuna ? 52.0 : isFish ? 42.0 : 32.0;
-      const diveA = isTuna ? 5.2 : isFish ? 3.8 : 4.4;
+      const speedA = isTuna ? 58.0 : isFish ? 46.0 : 38.0;
+      const speedB = isTuna ? 46.0 : isFish ? 42.0 : 32.0;
+      const diveA = isTuna ? 6.4 : isFish ? 3.8 : 4.4;
       smoothX = escapeStartX + speedA * escapeElapsed + speedB * escapeElapsed * escapeElapsed;
       smoothY = escapeStartY - diveA * escapeElapsed - 1.3 * escapeElapsed * escapeElapsed;
       smoothZ = escapeStartZ + steerSign * Math.min(11.0, escapeElapsed * 6.5);
@@ -2488,11 +2544,27 @@ export function createMarineLife(root) {
     // Creature attitude (yaw / pitch / roll using YZX order for clean full-360 yaw + body pitch/roll)
     if (isFish) {
       const headShake = Math.sin(elapsed * (11.0 + smoothPull * 16.0)) * (0.035 + smoothPull * 0.11);
-      creaturePivot.rotation.y = bassYaw + headShake;
-      creaturePivot.rotation.z = escaped
-        ? -0.24
-        : clamp((targetY - smoothY) * 0.12 - smoothPull * 0.14, -0.34, 0.30);
-      creaturePivot.rotation.x = clamp(bassYawVel * 0.16 + Math.sin(elapsed * 2.2) * 0.08, -0.42, 0.42);
+      creaturePivot.rotation.y = bassYaw + (isTunaCircling ? headShake * 0.35 : headShake);
+      if (escaped) {
+        creaturePivot.rotation.z = -0.32;
+        creaturePivot.rotation.x = 0;
+      } else if (isTunaDiving) {
+        // Dramatic nose-down sounding dive pitch (-54 deg)!
+        creaturePivot.rotation.z = lerp(creaturePivot.rotation.z, -0.94, snap ? 1 : 1 - Math.exp(-dt * 4.5));
+        creaturePivot.rotation.x = clamp(Math.sin(elapsed * 4.2) * 0.18, -0.35, 0.35);
+      } else if (isTunaCircleRush) {
+        // Gentler nose-down desperation dive pitch (-26 deg) under the rod!
+        creaturePivot.rotation.z = lerp(creaturePivot.rotation.z, -0.46, snap ? 1 : 1 - Math.exp(-dt * 4.5));
+        creaturePivot.rotation.x = lerp(creaturePivot.rotation.x, steerSign * 0.24, snap ? 1 : 1 - Math.exp(-dt * 4.0));
+      } else if (isTunaCircling) {
+        // Banked inward roll as the exhausted bluefin spirals slowly upward below the boat!
+        const risePitch = reeling ? 0.22 : 0.08;
+        creaturePivot.rotation.z = lerp(creaturePivot.rotation.z, risePitch, snap ? 1 : 1 - Math.exp(-dt * 4.0));
+        creaturePivot.rotation.x = lerp(creaturePivot.rotation.x, 0.44, snap ? 1 : 1 - Math.exp(-dt * 4.0));
+      } else {
+        creaturePivot.rotation.z = clamp((targetY - smoothY) * 0.10 - smoothPull * 0.14, -0.45, 0.32);
+        creaturePivot.rotation.x = clamp(bassYawVel * 0.16 + Math.sin(elapsed * 2.2) * 0.08, -0.42, 0.42);
+      }
     } else {
       // Squid jets mantle-first toward +X, pitching down slightly on heavy jets and banking into weaves
       const dzVel = targetZ - smoothZ;
@@ -2505,15 +2577,16 @@ export function createMarineLife(root) {
     // --- 3. Update active creature articulation
     const activeRig = rigs[currentSpecies];
     if (isFish) {
-      activeRig.update(animTime, smoothPull, smoothSlip, bassYaw, bassFlankSide);
+      activeRig.update(animTime, isTunaCircling ? Math.max(0.32, smoothPull) : smoothPull, smoothSlip, bassYaw, bassFlankSide);
     } else {
       activeRig.update(animTime, smoothPull, smoothSlip, flashLevel);
     }
 
-    // Keep underwater fill lights following the creature while seabed caustics, sunbeams,
-    // and distance buoys stay FIXED in world space so motion away from the rod is unmistakable!
+    // Keep underwater fill lights following the creature horizontally AND vertically during deep tuna dives!
     aquaTopLight.position.x = lerp(aquaTopLight.position.x, smoothX, xBlend);
+    aquaTopLight.position.y = lerp(aquaTopLight.position.y, smoothY + 13.0, posBlend);
     aquaBounceLight.position.x = lerp(aquaBounceLight.position.x, smoothX, xBlend);
+    aquaBounceLight.position.y = lerp(aquaBounceLight.position.y, smoothY - 12.0, posBlend);
 
     // --- 4. Undulating water surface & swaying world-anchored light shafts / buoys
     const wPos = waterGeo.attributes.position;
@@ -2679,9 +2752,13 @@ export function createMarineLife(root) {
           : lerp(tmpAttachPos.x, cx + (currentSpecies === 'bigsquid' ? 2.4 : 1.6), 0.58);
       const focusY = lerp(tmpAttachPos.y, cy, 0.65);
       const focusWorldZ = -lerp(tmpAttachPos.z, smoothZ, 0.65);
-      const isTuna = currentSpecies === 'yellowfin' || currentSpecies === 'bluefin';
-      const span = isTuna ? (currentSpecies === 'bluefin' ? 21.0 : 17.5) : currentSpecies === 'bigsquid' ? 12.8 : currentSpecies === 'bass' ? 10.6 : 9.0;
-      const r = isTuna ? (currentSpecies === 'bluefin' ? 58 : 48) : currentSpecies === 'bigsquid' ? 36 : currentSpecies === 'bass' ? 31 : 26;
+      const isTuna = isTunaSpecies(currentSpecies);
+      const span = isTuna
+        ? (currentSpecies === 'tuna120' ? 23.0 : currentSpecies === 'tuna80' ? 19.5 : 16.0)
+        : currentSpecies === 'bigsquid' ? 12.8 : currentSpecies === 'bass' ? 10.6 : 9.0;
+      const r = isTuna
+        ? (currentSpecies === 'tuna120' ? 62 : currentSpecies === 'tuna80' ? 52 : 44)
+        : currentSpecies === 'bigsquid' ? 36 : currentSpecies === 'bass' ? 31 : 26;
       return {
         target: [focusX, focusY, focusWorldZ],
         span,
@@ -2692,7 +2769,7 @@ export function createMarineLife(root) {
     }
 
     if (mode === 'rod') {
-      // Dramatic 3/4 view highlighting the reel + entire flexing/pitched Emeraldas ML carbon blank & guides
+      // Dramatic 3/4 view highlighting the reel + entire flexing/pitched carbon blank & guides
       const tipX = rodTipPos && Number.isFinite(rodTipPos.x) ? rodTipPos.x : 78;
       const tipY = rodTipPos && Number.isFinite(rodTipPos.y) ? rodTipPos.y : 8.95;
       const rodTargetX = clamp((tipX - 8.0) * 0.48, 12.0, 42.0);
@@ -2707,26 +2784,28 @@ export function createMarineLife(root) {
       };
     }
 
-    // 'fight': wide cinematic view framing reel (x=0), full bending Emeraldas ML rod (x=-24..82),
-    // the hooked fish at smoothX, PLUS open water runway ahead to the right so surges visibly bolt away!
-    const leftX = -24.0;
-    const aheadRunway = Math.max(76.0, (cx - leftX) * 0.26);
-    const rightX = Math.max(180.0, cx + aheadRunway);
+    // 'fight': dramatic close-in view framing reel + full bending rod + creature!
+    const isTunaFight = isTunaSpecies(currentSpecies);
+    const leftX = -20.0;
+    const aheadRunway = isTunaFight ? Math.max(36.0, (cx - leftX) * 0.16) : Math.max(76.0, (cx - leftX) * 0.26);
+    const rightX = isTunaFight ? Math.max(145.0, cx + aheadRunway) : Math.max(180.0, cx + aheadRunway);
     const midX = (leftX + rightX) * 0.5;
     const halfX = (rightX - leftX) * 0.5;
 
     const tipY = rodTipPos && Number.isFinite(rodTipPos.y) ? rodTipPos.y : 8.95;
     const topY = Math.max(14.0, tipY + 6.0);
-    const botY = Math.min(cy - 6.0, tipY - 4.0);
+    const botY = Math.min(cy - (isTunaFight ? 14.0 : 6.0), tipY - 4.0);
     const midY = (topY + botY) * 0.5;
-    const vertSpan = (topY - botY) * 0.72;
+    const vertSpan = (topY - botY) * (isTunaFight ? 0.68 : 0.72);
 
     return {
-      target: [midX, midY, worldCz * 0.25],
-      span: Math.max(halfX * 0.90, vertSpan),
-      r: clamp(Math.max(halfX * 2.95, vertSpan * 3.1), 190, 4400),
-      theta: 0.18,
-      phi: 1.39,
+      target: [midX, midY, worldCz * 0.28],
+      span: Math.max(halfX * (isTunaFight ? 0.84 : 0.90), vertSpan),
+      r: isTunaFight
+        ? clamp(Math.max(halfX * 2.45, vertSpan * 2.65), 165, 480)
+        : clamp(Math.max(halfX * 2.95, vertSpan * 3.1), 190, 4400),
+      theta: isTunaFight ? 0.26 : 0.18,
+      phi: isTunaFight ? 1.34 : 1.39,
     };
   }
 

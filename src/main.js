@@ -19,6 +19,7 @@ import {
   beginFightSurge,
   createFightChallenge,
   enterFightRest,
+  isTunaSpecies,
   resetFightChallenge,
   stepFightChallenge,
 } from './physics/fight-challenge.js';
@@ -51,8 +52,10 @@ import {
 } from './ui/i18n.js';
 import {
   DEFAULT_REEL_ID,
+  STELLA_SCHEMATIC_URL,
   getReelMeta,
   isValidReelId,
+  resolveReelId,
 } from './reels/catalog.js';
 import {
   DRAG_SHIFT as EMERALDAS_DRAG_SHIFT,
@@ -69,8 +72,8 @@ import {
   STELLA_GROUPS,
   STELLA_SPEC,
   STELLA_STRIP_STEPS,
-  buildStellaSW20000,
-} from './reels/stella-sw-20000.js';
+  buildStellaSW14000XG,
+} from './reels/stella-sw-14000xg.js';
 import { createEmeraldasRod } from './reels/emeraldas-rod.js';
 import {
   ROD_PITCH_DEFAULT_DEG,
@@ -193,10 +196,10 @@ function initViewer(ctx) {
   const urlParams = new URLSearchParams(window.location.search);
   const requestedReel = urlParams.get('reel');
   const hasExplicitReel = isValidReelId(requestedReel);
-  const activeReelId = hasExplicitReel ? requestedReel : DEFAULT_REEL_ID;
+  const activeReelId = hasExplicitReel ? resolveReelId(requestedReel) : DEFAULT_REEL_ID;
   const autoStartDemo = urlParams.get('demo') === '1';
   const reelMeta = getReelMeta(activeReelId);
-  const isStella = activeReelId === 'stella-sw-20000';
+  const isStella = activeReelId === 'stella-sw-14000xg';
   document.documentElement.dataset.reel = activeReelId;
 
   const REEL_SPEC = isStella ? STELLA_SPEC : EMERALDAS_SPEC;
@@ -241,7 +244,7 @@ function initViewer(ctx) {
   const PITCH_PIVOT_X = ROD_PITCH_PIVOT_X;
   const PITCH_PIVOT_Y = ROD_ORIGIN_Y;
 
-  const reel = isStella ? buildStellaSW20000(scene) : buildEmeraldasAir(scene);
+  const reel = isStella ? buildStellaSW14000XG(scene) : buildEmeraldasAir(scene);
   const {
     root,
     ghostGroup,
@@ -479,7 +482,9 @@ function initViewer(ctx) {
   const cutPlane = new T.Plane(new T.Vector3(0, 0, 1), 1e4);
   const cutPlanes = [cutPlane];
   function cutZ() { return state.cut > 0.001 ? -6.5 * (1 - state.cut) : -1e4; }
-  function clipped(id) { return id === 'pinion' || !P[id] || !P[id].internal; }
+  function clipped(id) {
+    return id === 'pinion' || id === 'knobBearingA' || id === 'knobBearingB' || id === 'knobScrew' || !P[id] || !P[id].internal;
+  }
 
   const clippedMats = new Set();
   scene.traverse((o) => {
@@ -604,16 +609,18 @@ function initViewer(ctx) {
   const CHALLENGE = createFightChallenge();
 
   function speciesReelLoad(sp) {
-    if (sp === 'bluefin') return 6.8;
-    if (sp === 'yellowfin') return 4.2;
+    if (sp === 'tuna120') return 7.8;
+    if (sp === 'tuna80') return 5.8;
+    if (sp === 'tuna40') return 4.0;
     if (sp === 'bass') return 1.15;
     if (sp === 'bigsquid') return 0.75;
     return 0.45;
   }
 
   function speciesSurgeAmp(sp) {
-    if (sp === 'bluefin') return 1.35;
-    if (sp === 'yellowfin') return 1.15;
+    if (sp === 'tuna120') return 1.45;
+    if (sp === 'tuna80') return 1.25;
+    if (sp === 'tuna40') return 1.05;
     if (sp === 'bass') return 1.0;
     if (sp === 'bigsquid') return 0.75;
     return 0.45;
@@ -927,7 +934,7 @@ function initViewer(ctx) {
       html = `<p class="kicker">${esc(i18n.t('stripKicker'))}</p><h2>${esc(i18n.t('stripIntroTitle'))}</h2>` +
         `<p class="lead">${esc(i18n.t(isStella ? 'stripIntroLeadStella' : 'stripIntroLead'))}</p>` +
         (isStella
-          ? `<p>${esc(i18n.t('stripDiagramStella'))}</p>`
+          ? `<p>${esc(i18n.t('stripDiagramStella'))} <a href="${STELLA_SCHEMATIC_URL}" target="_blank" rel="noopener noreferrer">${esc(i18n.t('stripDiagramStellaLink'))}</a>.</p>`
           : `<p>${esc(i18n.t('stripDiagramPre'))}<a href="https://www.sl-planets.co.jp/download/00061323.pdf" target="_blank" rel="noopener noreferrer">${esc(i18n.t('stripDiagramLink'))}</a>${esc(i18n.t('stripDiagramPost'))}</p>`);
     } else {
       const st = STRIP_STEPS[k - 1];
@@ -990,6 +997,13 @@ function initViewer(ctx) {
       '<div class="dg-stress" id="dg-stress" data-level="safe">' +
       `<div class="dg-stress-head"><span class="dg-stress-label" id="dg-stress-label">${esc(i18n.t('dragStressLabel'))}</span><span class="dg-stress-val" id="dg-stress-val">${esc(i18n.t('dragStressSafe'))} · 0%</span></div>` +
       '<div class="dg-stress-track"><div class="dg-stress-bar" id="dg-stress-bar" style="width:0%"></div></div></div>' +
+      (isStella
+        ? '<div class="dg-tuna-telemetry" id="dg-tuna-telemetry" data-mode="ready">' +
+          `<div><span>${esc(i18n.t('tunaPhaseLabel'))}</span><b id="dg-tuna-phase">${esc(i18n.t('tunaPhaseReady'))}</b></div>` +
+          `<div><span>${esc(i18n.t('tunaDepthLabel'))}</span><b id="dg-tuna-depth">2.5 m</b></div>` +
+          `<div><span>${esc(i18n.t('tunaStaminaLabel'))}</span><b id="dg-tuna-stamina">100%</b></div>` +
+          '</div>'
+        : '') +
       '<div class="dg-verdict" id="dg-verdict" hidden></div>' +
       `<div class="dg-read four"><div><span id="dg-pull-l">${esc(i18n.t('dragPullLabel'))}</span><b id="dg-pull">–</b></div>` +
       `<div><span>${esc(i18n.t('dragSpoolLabel'))}</span><b id="dg-status" class="st">${esc(i18n.dragStatusLabel(DRAG.status))}</b></div>` +
@@ -1110,7 +1124,7 @@ function initViewer(ctx) {
     if (heroBrandEl) heroBrandEl.textContent = i18n.t(isStella ? 'eyebrowBrandStella' : 'eyebrowBrand');
     if (heroTechEl) heroTechEl.textContent = i18n.t(isStella ? 'eyebrowTechStella' : 'eyebrowTech');
     if (heroWordEl) heroWordEl.textContent = isStella ? 'Stella SW' : 'Emeraldas';
-    if (heroAccentEl) heroAccentEl.textContent = isStella ? '20000PG' : 'Air';
+    if (heroAccentEl) heroAccentEl.textContent = isStella ? '14000XG' : 'Air';
     if (heroSubtitleEl) heroSubtitleEl.textContent = i18n.t(isStella ? 'heroSubtitleStella' : 'heroSubtitle');
     if (specWeightEl) specWeightEl.textContent = reelMeta.specs.weight;
     if (specRatioEl) specRatioEl.textContent = reelMeta.specs.gearRatio;
@@ -1139,7 +1153,7 @@ function initViewer(ctx) {
   }
 
   function chooseReel(targetReelId, mode = 'explore') {
-    const cleanId = isValidReelId(targetReelId) ? targetReelId : DEFAULT_REEL_ID;
+    const cleanId = isValidReelId(targetReelId) ? resolveReelId(targetReelId) : DEFAULT_REEL_ID;
     const wantDemo = mode === 'demo';
     const nextUrl = new URL(window.location.href);
     nextUrl.searchParams.set('reel', cleanId);
@@ -1975,7 +1989,7 @@ function initViewer(ctx) {
     }
     const isEscaped = CHALLENGE.outcome === 'escaped';
     const isSquid = DRAG.fish === 'squid' || DRAG.fish === 'bigsquid';
-    const isTuna = DRAG.fish === 'yellowfin' || DRAG.fish === 'bluefin';
+    const isTuna = isTunaSpecies(DRAG.fish);
     fightOverlayEl.dataset.outcome = CHALLENGE.outcome;
 
     if (isEscaped) {
@@ -2059,6 +2073,10 @@ function initViewer(ctx) {
           telegraph: { key: 'hudTelegraph', tone: 'warn' },
           'reel-now': { key: 'hudReelNow', tone: 'rest' },
           'hold-drag': { key: isStella ? 'hudHoldDragStella' : 'hudHoldDrag', tone: 'surge' },
+          'tuna-horizontal': { key: 'hudTunaHorizontal', tone: 'surge' },
+          'tuna-dive': { key: 'hudTunaDive', tone: 'danger' },
+          'tuna-circling': { key: 'hudTunaCircling', tone: 'rest' },
+          'tuna-circle-rush': { key: 'hudTunaCircleRush', tone: 'warn' },
         };
         const cfg = MAP[code];
         if (cfg) {
@@ -2176,6 +2194,9 @@ function initViewer(ctx) {
       escaped: CHALLENGE.outcome === 'escaped',
       escapeElapsed: CHALLENGE.escapeElapsed,
       rodTipPos: rodTipWorldTmp,
+      tunaMode: CHALLENGE.tunaMode,
+      tunaDepthM: CHALLENGE.tunaDepthM,
+      tunaCirclePhase: CHALLENGE.tunaCirclePhase,
     });
     marine.getCreaturePosition(fishPosTmp);
     rod.update({
@@ -2317,16 +2338,17 @@ function initViewer(ctx) {
     marine.setSpecies(DRAG.fish);
     DRAG.run = true;
     DRAG.status = state.bailCaptured ? 'Holding' : 'Closing bail';
-    const surgeAmp = speciesSurgeAmp(DRAG.fish);
+    const isCircleRush = isTunaSpecies(DRAG.fish) && CHALLENGE.tunaMode === 'circle-rush';
+    const surgeAmp = speciesSurgeAmp(DRAG.fish) * (isCircleRush ? 0.62 : 1.0);
     playSurgeSplash(surgeAmp);
-    addCameraTrauma(GAME_FEEL, 0.22 + surgeAmp * 0.16, reduceMotion);
-    triggerHitStop(GAME_FEEL, 0.035, reduceMotion);
+    addCameraTrauma(GAME_FEEL, (isCircleRush ? 0.14 : 0.22) + surgeAmp * 0.14, reduceMotion);
+    triggerHitStop(GAME_FEEL, isCircleRush ? 0.022 : 0.035, reduceMotion);
     updateDragReadouts();
     drawDragChart();
   }
 
   function beginImmediateFightRun() {
-    beginFightSurge(CHALLENGE, DRAG.fishDist);
+    beginFightSurge(CHALLENGE, DRAG.fishDist, DRAG.fish);
     marine.setSpecies(DRAG.fish);
     DRAG.run = true;
     DRAG.status = state.bailCaptured ? 'Holding' : 'Closing bail';
@@ -2334,6 +2356,7 @@ function initViewer(ctx) {
     playSurgeSplash(surgeAmp);
     addCameraTrauma(GAME_FEEL, 0.24 + surgeAmp * 0.16, reduceMotion);
     triggerHitStop(GAME_FEEL, 0.04, reduceMotion);
+    if (!cameraUserFree && DRAG.view === 'fight') applyMarineFraming('fight', false);
     renderFightOverlay();
     syncFightHudAndDanger();
     updateDragReadouts();
@@ -2530,7 +2553,15 @@ function initViewer(ctx) {
       });
     }
     DRAG.t += dt;
-    DRAG.pull = DRAG.t < f.end ? fishPull(f, DRAG.t - dt / 2) : 0;
+    const isCircleRush = isTunaSpecies(DRAG.fish) && CHALLENGE.tunaMode === 'circle-rush';
+    const runEnd = isCircleRush ? f.end * 0.42 : f.end;
+    const rawFishPull = DRAG.t < runEnd ? fishPull(f, DRAG.t - dt / 2) : 0;
+    const tunaRunScale = isTunaSpecies(DRAG.fish)
+      ? (Number.isFinite(CHALLENGE.tunaRushScale)
+        ? CHALLENGE.tunaRushScale
+        : (CHALLENGE.tunaRunIndex <= 1 ? 1.0 : CHALLENGE.tunaRunIndex === 2 ? 0.92 : 0.80))
+      : 1.0;
+    DRAG.pull = rawFishPull * tunaRunScale;
     DRAG.peak = Math.max(DRAG.peak, DRAG.pull);
     const motion = advanceDrag(DRAG.omega, DRAG.pull, DRAG.kg, fullRadius, radius, dt);
     const payoutM = motion.angle * radius;
@@ -2563,14 +2594,17 @@ function initViewer(ctx) {
       handleFightEscape();
     } else if (landedClose) {
       handleFightWin();
-    } else if (DRAG.t >= f.end && DRAG.omega === 0) {
-      // Surge survived! Fish is still out — enter calm rest window so the angler can reel it to the rod to WIN!
+    } else if (DRAG.t >= runEnd && DRAG.omega === 0) {
+      // Surge survived! Fish enters calm rest window OR exhausted boatside death-circles for Red Tuna!
       DRAG.run = false;
       DRAG.v = 0;
       DRAG.pull = 0;
       DRAG.status = 'Holding';
       stopDrag(false);
-      enterFightRest(CHALLENGE);
+      enterFightRest(CHALLENGE, DRAG.fish);
+      if (!cameraUserFree && DRAG.view === 'fight' && isTunaSpecies(DRAG.fish)) {
+        applyMarineFraming('fight', false);
+      }
       syncFightHudAndDanger();
       updateDragReadouts();
       drawDragChart();
@@ -2665,6 +2699,45 @@ function initViewer(ctx) {
         const tag = level === 'danger' ? i18n.t('dragStressCritical') : level === 'warn' ? i18n.t('dragStressWarn') : i18n.t('dragStressSafe');
         stressVal.textContent = `${tag} · ${pct}%`;
       }
+    }
+
+    const tunaBox = document.getElementById('dg-tuna-telemetry');
+    if (tunaBox && isStella) {
+      const mode = TUNA_CAST.active
+        ? 'casting'
+        : CHALLENGE.outcome === 'won'
+          ? 'landed'
+          : DRAG.run && CHALLENGE.tunaMode === 'circle-rush'
+            ? 'circle-rush'
+            : CHALLENGE.phase === 'circling' || CHALLENGE.tunaMode === 'circling'
+              ? 'circling'
+              : DRAG.run && CHALLENGE.tunaMode === 'dive'
+                ? 'dive'
+                : DRAG.run && CHALLENGE.tunaMode === 'horizontal'
+                  ? 'horizontal'
+                  : CHALLENGE.active
+                    ? 'rest'
+                    : 'ready';
+      tunaBox.dataset.mode = mode;
+      const phaseKey = mode === 'dive'
+        ? 'tunaPhaseDive'
+        : mode === 'horizontal'
+          ? 'tunaPhaseHorizontal'
+          : mode === 'circle-rush'
+            ? 'tunaPhaseCircleRush'
+            : mode === 'circling'
+              ? 'tunaPhaseCircling'
+              : mode === 'casting'
+                ? 'tunaPhaseCasting'
+                : mode === 'rest'
+                  ? 'tunaPhaseRest'
+                  : 'tunaPhaseReady';
+      const phaseEl = document.getElementById('dg-tuna-phase');
+      const depthEl = document.getElementById('dg-tuna-depth');
+      const stamEl = document.getElementById('dg-tuna-stamina');
+      if (phaseEl) phaseEl.textContent = i18n.t(phaseKey);
+      if (depthEl) depthEl.textContent = `${CHALLENGE.tunaDepthM.toFixed(1)} m`;
+      if (stamEl) stamEl.textContent = `${Math.round(CHALLENGE.tunaStamina)}%`;
     }
 
     const goBtn = detail.querySelector('[data-dg="go"]');
@@ -3279,6 +3352,11 @@ function initViewer(ctx) {
         }
       }
 
+      const isCirclingTuna = isTunaSpecies(DRAG.fish) && CHALLENGE.phase === 'circling' && !isEscaped && !isWon;
+      const circlingPulse = isCirclingTuna
+        ? (FISH[DRAG.fish]?.circlePullKgf || 6.0) * (0.64 + 0.36 * Math.sin(CHALLENGE.tunaCirclePhase))
+        : 0;
+
       const fightPull = isEscaped
         ? 0
         : isWon
@@ -3287,9 +3365,11 @@ function initViewer(ctx) {
             ? (castProg >= 0.82 ? speciesReelLoad(DRAG.fish) * 0.65 : 0.12)
             : DRAG.run
               ? DRAG.pull + pumpStep.pumpLoadKgf * 0.4
-              : (state.demoReeling && DRAG.fishDist > LANDED_DIST_M
-                ? reelLoad + 0.14 * Math.sin(elapsed * 6.5) + pumpStep.pumpLoadKgf * 0.5
-                : (DRAG.fishDist > LANDED_DIST_M ? 0.08 + pumpStep.pumpLoadKgf : 0));
+              : isCirclingTuna
+                ? circlingPulse + (state.demoReeling ? reelLoad * 0.45 : 0) + pumpStep.pumpLoadKgf * 0.55
+                : (state.demoReeling && DRAG.fishDist > LANDED_DIST_M
+                  ? reelLoad + 0.14 * Math.sin(elapsed * 6.5) + pumpStep.pumpLoadKgf * 0.5
+                  : (DRAG.fishDist > LANDED_DIST_M ? 0.08 + pumpStep.pumpLoadKgf : 0));
 
       // Dramatic GTA-style slow-mo time dilation during the first 2.2 s of the fish escape animation!
       const challengeDt = isEscaped
@@ -3329,6 +3409,9 @@ function initViewer(ctx) {
         handleFightWin();
       } else if (chStep.triggerNextSurge && !CHALLENGE.outcome) {
         launchSurgeFromCurrentPosition();
+        if (!cameraUserFree && DRAG.view === 'fight' && isTunaSpecies(DRAG.fish)) {
+          applyMarineFraming('fight', false);
+        }
       }
 
       const nowEscaped = CHALLENGE.outcome === 'escaped';
@@ -3359,6 +3442,9 @@ function initViewer(ctx) {
         castingPopper: TUNA_CAST.active,
         castProgress: castProg,
         castDistM: TUNA_CAST.targetDistM,
+        tunaMode: CHALLENGE.tunaMode,
+        tunaDepthM: CHALLENGE.tunaDepthM,
+        tunaCirclePhase: CHALLENGE.tunaCirclePhase,
       });
       marine.getCreaturePosition(fishPosTmp);
       rod.update({

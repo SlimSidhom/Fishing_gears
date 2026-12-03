@@ -53,30 +53,80 @@ const TEMPLATE_FACTORIES = {
   brass: () => metal(0xc4a35a, 0.28, { metalness: 0.96 }, 'brass'),
   bronze: () => metal(0xac7c40, 0.34, { metalness: 0.92 }, 'bronze'),
   felt: () => matte(0x565a5f, 1.0, null, 'felt'),
-  // 2026 Shimano Stella SW 20000PG (SW-D) studio finishes
-  stellaNavy: () => metal(0x13223b, 0.24, {
-    metalness: 0.86,
-    clearcoat: 0.68,
-    clearcoatRoughness: 0.18,
+  // Authentic 19 Shimano Stella SW 14000XG (STL-SW14000XG) photorealistic studio finishes
+  // Calibrated directly against studio & macro photography (liquid gunmetal, mirror chrome, piano black, 24K gold, matte rubber)
+  stellaGunmetal: () => metal(0x282d35, 0.18, {
+    metalness: 0.88,
+    clearcoat: 0.92,
+    clearcoatRoughness: 0.08,
     bumpMap: makeMetalFlakeBump(),
-    bumpScale: 0.011,
-  }, 'stellaNavy'),
-  stellaGold: () => metal(0xdcb760, 0.18, {
-    metalness: 0.96,
-    clearcoat: 0.36,
-    clearcoatRoughness: 0.12,
+    bumpScale: 0.0045,
+  }, 'stellaGunmetal'),
+  stellaChrome: () => metal(0xf5f8fc, 0.11, {
+    metalness: 0.94,
+    clearcoat: 0.92,
+    clearcoatRoughness: 0.04,
+    envMapIntensity: 1.85,
+  }, 'stellaChrome'),
+  stellaBlack: () => metal(0x0c0e13, 0.15, {
+    metalness: 0.65,
+    clearcoat: 0.92,
+    clearcoatRoughness: 0.06,
+  }, 'stellaBlack'),
+  stellaObsidian: () => metal(0x16191e, 0.16, {
+    metalness: 0.88,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.10,
+  }, 'stellaObsidian'),
+  stellaArborGold: () => metal(0xd9a83c, 0.21, {
+    metalness: 0.94,
+    clearcoat: 0.34,
+    clearcoatRoughness: 0.14,
     bumpMap: makeBrushedMetalTex(),
-    bumpScale: 0.004,
+    bumpScale: 0.003,
+  }, 'stellaArborGold'),
+  stellaGold: () => metal(0xe4be5a, 0.15, {
+    metalness: 0.96,
+    clearcoat: 0.42,
+    clearcoatRoughness: 0.08,
+    bumpMap: makeBrushedMetalTex(),
+    bumpScale: 0.003,
   }, 'stellaGold'),
   stellaDeepGold: () => metal(0xb58a34, 0.28, {
     metalness: 0.92,
     clearcoat: 0.24,
   }, 'stellaDeepGold'),
-  stellaCarbon: () => matte(0x212429, 0.72, { metalness: 0.22 }, 'stellaCarbon'),
-  stellaHeatSink: () => metal(0xcdd4dc, 0.22, {
+  stellaDlc: () => metal(0x262c34, 0.15, {
     metalness: 0.94,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.10,
+  }, 'stellaDlc'),
+  stellaKnobRubber: () => matte(0x1b1d21, 0.86, {
+    metalness: 0.04,
+    bumpMap: makeEvaFoamTex(),
+    bumpScale: 0.007,
+  }, 'stellaKnobRubber'),
+  stellaGlossBlack: () => matte(0x0a0c10, 0.09, {
+    metalness: 0.35,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+  }, 'stellaGlossBlack'),
+  stellaAccent: () => metal(0x15191f, 0.28, {
+    metalness: 0.72,
+    clearcoat: 0.60,
+  }, 'stellaAccent'),
+  stellaNavy: () => metal(0x282d35, 0.18, {
+    metalness: 0.88,
+    clearcoat: 0.92,
+    clearcoatRoughness: 0.08,
+    bumpMap: makeMetalFlakeBump(),
+    bumpScale: 0.0045,
+  }, 'stellaNavy'),
+  stellaCarbon: () => matte(0x212429, 0.72, { metalness: 0.22 }, 'stellaCarbon'),
+  stellaHeatSink: () => metal(0xc2c9d2, 0.28, {
+    metalness: 0.92,
     bumpMap: makeBrushedMetalTex(),
-    bumpScale: 0.005,
+    bumpScale: 0.006,
   }, 'stellaHeatSink'),
 };
 

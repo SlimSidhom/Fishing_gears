@@ -1000,7 +1000,7 @@ export function createEmeraldasRod(root, opts = {}) {
   const originY = Number.isFinite(opts && opts.originY) ? opts.originY : ROD_ORIGIN_Y;
   const lengthCm = Number.isFinite(opts && opts.lengthCm) ? opts.lengthCm : (isTunaRod ? 92 : ROD_LENGTH_CM);
   const loadScaleKgf = Number.isFinite(opts && opts.loadScaleKgf) ? opts.loadScaleKgf : (isTunaRod ? 13.5 : undefined);
-  const blankScale = isTunaRod ? 1.38 : 1.0;
+  const blankScale = isTunaRod ? 1.28 : 1.0;
 
   const rodGroup = new T.Group();
   rodGroup.name = isTunaRod ? 'oceaPluggerS82XH' : 'emeraldasRod83ML';
@@ -1141,8 +1141,10 @@ export function createEmeraldasRod(root, opts = {}) {
   // 1. Rigid butt grip, split grip, palm grip, reel seat, and front-locking nut
   const handleSeat = buildHandleAndSeat(materials);
   if (isTunaRod) {
-    handleSeat.position.set(originX - ROD_ORIGIN_X, originY - ROD_ORIGIN_Y, 0);
-    handleSeat.scale.set(1.16, 1.24, 1.24);
+    const seatScaleX = 1.22;
+    const seatScaleYZ = 1.24;
+    handleSeat.scale.set(seatScaleX, seatScaleYZ, seatScaleYZ);
+    handleSeat.position.set(originX - ROD_ORIGIN_X * seatScaleX, originY, 0);
   }
   rodGroup.add(handleSeat);
 
